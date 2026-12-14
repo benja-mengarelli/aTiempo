@@ -1,5 +1,5 @@
 import { useCodigosEmpresa } from "../../hooks/useCodigosEmpresa";
-import { canjearCodigo, generarCodigoUnirse } from "../../services/codigos.service";
+import { codigoVencido, generarCodigoUnirse } from "../../services/codigos.service";
 import Modal from "../layout/Modal";
 import { useState } from "react";
 
@@ -24,7 +24,9 @@ export default function ModalInvitar({ empresaId, nombreEmpresa, uid, cerrar }) 
 
     return (
         <Modal titulo="Agregar usuario" cerrar={cerrar}>
-            <p className="texto-suave">Generá un código y compartilo para que se una a {nombreEmpresa}.</p>
+            <p className="texto-suave">
+                Generá un código y compartilo para que se una a {nombreEmpresa}. Vence a los 7 días y sirve para una sola persona.
+            </p>
 
             <button className="btn btn-primario" onClick={generar} disabled={generando}>
                 {generando ? "Generando..." : "Generar código"}
@@ -48,8 +50,8 @@ export default function ModalInvitar({ empresaId, nombreEmpresa, uid, cerrar }) 
                     {codigos.map((c) => (
                         <div key={c.id} className="codigo-fila">
                             <code>{empresaId}-{c.id}</code>
-                            <span className={`chip ${c.usado ? "chip-medio" : "chip-ok"}`}>
-                                {c.usado ? "Usado" : "Sin usar"}
+                            <span className={`chip ${c.usado ? "chip-medio" : codigoVencido(c) ? "chip-error" : "chip-ok"}`}>
+                                {c.usado ? "Usado" : codigoVencido(c) ? "Vencido" : "Sin usar"}
                             </span>
                         </div>
                     ))}

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import Modal from "../layout/Modal";
+import { useDialogo } from "../../context/DialogoContext";
+import { horaCorta, formatearHorasDecimal } from "../../helpers/time.helpers";
 
 const ETIQUETAS_TIPO = {
     agregar: "Solicitar jornada",
@@ -33,28 +35,48 @@ export default function PantallaPeticiones({
     const [seleccionada, setSeleccionada] = useState(null);
     const [procesando, setProcesando] = useState(false);
     const [error, setError] = useState("");
+    const { confirmar, notificar } = useDialogo();
 
-    const ejecutar = async (accion, ...args) => {
+    // mensajeOk / tipoOk: el toast de color que aparece al terminar bien
+    const ejecutar = async ({ accion, args, mensajeOk, tipoOk = "ok" }) => {
         setProcesando(true);
         setError("");
         try {
             await accion(...args);
             setSeleccionada(null); // vuelve al listado si estaba en detalle
+            notificar(mensajeOk, tipoOk);
         } catch (e) {
             console.error("Error al procesar petición", e);
             setError("No se pudo completar la acción. Probá de nuevo.");
+            notificar("No se pudo completar la acción", "error");
         } finally {
             setProcesando(false);
         }
     };
 
+    const aceptar = (p) =>
+        ejecutar({ accion: onAceptar, args: [p], mensajeOk: `Petición de ${p.nombre} aceptada` });
+
+    const rechazar = (p) =>
+        ejecutar({ accion: onEliminar, args: [p.id], mensajeOk: `Petición de ${p.nombre} eliminada`, tipoOk: "info" });
+
     // no cerrar (Esc / click afuera) mientras se está guardando
     const cerrarSeguro = () => { if (!procesando) cerrar(); };
 
-    const confirmarBulk = (accion, verbo) => {
-        if (window.confirm(`¿${verbo} las ${peticiones.length} peticiones?`)) {
-            ejecutar(accion, peticiones);
-        }
+    const confirmarBulk = async (accion, verbo) => {
+        const cantidad = peticiones.length;
+        const ok = await confirmar(`¿${verbo} las ${cantidad} peticiones?`, {
+            titulo: `${verbo} todas`,
+            textoConfirmar: verbo,
+            peligro: verbo === "Eliminar",
+        });
+        if (!ok) return;
+        ejecutar({
+            accion,
+            args: [peticiones],
+            mensajeOk: `${cantidad} peticiones ${verbo === "Aceptar" ? "aceptadas" : "eliminadas"}`,
+            tipoOk: verbo === "Aceptar" ? "ok" : "info",
+        });
     };
 
 
@@ -80,9 +102,9 @@ export default function PantallaPeticiones({
 
                 {p.payload && (
                     <div className="peticion-payload">
-                        <div><small>Inicio</small><strong>{p.payload.inicio}</strong></div>
-                        <div><small>Fin</small><strong>{p.payload.fin}</strong></div>
-                        <div><small>Duración</small><strong>{p.payload.duracion}</strong></div>
+                        <div><small>Inicio</small><strong>{horaCorta(p.payload.inicio)}</strong></div>
+                        <div><small>Fin</small><strong>{horaCorta(p.payload.fin)}</strong></div>
+                        <div><small>Duración</small><strong>{formatearHorasDecimal(p.payload.duracion)}</strong></div>
                     </div>
                 )}
 
@@ -93,10 +115,10 @@ export default function PantallaPeticiones({
                         ← Volver
                     </button>
                     <div className="grupo">
-                        <button className="btn btn-peligro" onClick={() => ejecutar(onEliminar, p.id)} disabled={procesando}>
+                        <button className="btn btn-peligro" onClick={() => rechazar(p)} disabled={procesando}>
                             Eliminar
                         </button>
-                        <button className="btn btn-primario" onClick={() => ejecutar(onAceptar, p)} disabled={procesando}>
+                        <button className="btn btn-primario" onClick={() => aceptar(p)} disabled={procesando}>
                             {procesando ? "Procesando..." : "Aceptar"}
                         </button>
                     </div>

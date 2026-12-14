@@ -6,61 +6,62 @@
 }
 
 :root {
-    --bg: #eef2ff;
+    /* Paleta: negro #000000 · blanco #ffffff · acento #fe5101 */
+    --bg: #ffffff;
     --bg-gradient:
-        radial-gradient(60rem 40rem at 10% -10%, #c7d2fe 0%, transparent 60%),
-        radial-gradient(50rem 35rem at 100% 10%, #a7f3d0 0%, transparent 55%),
-        radial-gradient(45rem 30rem at 50% 110%, #fbcfe8 0%, transparent 60%);
+        radial-gradient(60rem 40rem at 10% -10%, rgba(254, 81, 1, 0.10) 0%, transparent 60%),
+        radial-gradient(45rem 30rem at 100% 110%, rgba(254, 81, 1, 0.06) 0%, transparent 60%);
     --bg-card: #ffffff;
-    --primario: #4f46e5;
-    --primario-soft: rgba(79, 70, 229, 0.12);
-    --acento: #06b6d4;
-    --gradiente: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
+    --primario: #fe5101;
+    --primario-soft: rgba(254, 81, 1, 0.10);
+    --acento: #000000;
+    --gradiente: linear-gradient(135deg, #fe5101 0%, #ff7a33 100%);
     --secundario: #10b981;
     --secundario-soft: rgba(16, 185, 129, 0.14);
-    --incorrecto: #ef4444;
-    --incorrecto-soft: rgba(239, 68, 68, 0.12);
-    --medio: #f59e0b;
-    --medio-soft: rgba(245, 158, 11, 0.14);
-    --texto: #0f172a;
-    --texto-suave: #64748b;
-    --border: #e2e8f0;
-    --row-hover: #eef2ff;
+    --incorrecto: #dc2626;
+    --incorrecto-soft: rgba(220, 38, 38, 0.10);
+    --medio: #d97706;
+    --medio-soft: rgba(217, 119, 6, 0.12);
+    --texto: #000000;
+    --texto-suave: #5c5c5c;
+    --border: #e6e6e6;
+    --row-hover: rgba(254, 81, 1, 0.06);
     --radio: 16px;
 
-    --glass-bg: rgba(255, 255, 255, 0.55);
-    --glass-bg-hover: rgba(255, 255, 255, 0.75);
-    --glass-border: rgba(255, 255, 255, 0.7);
+    --glass-bg: rgba(255, 255, 255, 0.75);
+    --glass-bg-hover: rgba(255, 255, 255, 0.92);
+    --glass-border: rgba(0, 0, 0, 0.08);
+    --borde-acento: rgba(254, 81, 1, 0.35);
     --glass-blur: 14px;
-    --glass-shadow: 0 8px 30px rgba(31, 41, 100, 0.10);
+    --glass-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
 }
 
 .dark-mode {
-    --bg: #05060f;
+    --bg: #000000;
     --bg-gradient:
-        radial-gradient(60rem 40rem at 10% -10%, rgba(79, 70, 229, 0.35) 0%, transparent 60%),
-        radial-gradient(50rem 35rem at 100% 10%, rgba(6, 182, 212, 0.22) 0%, transparent 55%),
-        radial-gradient(45rem 30rem at 50% 110%, rgba(236, 72, 153, 0.18) 0%, transparent 60%);
-    --bg-card: #0b1030;
-    --primario: #818cf8;
-    --primario-soft: rgba(129, 140, 248, 0.16);
-    --acento: #22d3ee;
-    --gradiente: linear-gradient(135deg, #818cf8 0%, #22d3ee 100%);
+        radial-gradient(60rem 40rem at 10% -10%, rgba(254, 81, 1, 0.18) 0%, transparent 60%),
+        radial-gradient(45rem 30rem at 100% 110%, rgba(254, 81, 1, 0.10) 0%, transparent 60%);
+    --bg-card: #0d0d0d;
+    --primario: #fe5101;
+    --primario-soft: rgba(254, 81, 1, 0.16);
+    --acento: #ffffff;
+    --gradiente: linear-gradient(135deg, #fe5101 0%, #ff7a33 100%);
     --secundario: #34d399;
-    --secundario-soft: rgba(16, 185, 129, 0.14);
+    --secundario-soft: rgba(52, 211, 153, 0.14);
     --incorrecto: #f87171;
     --incorrecto-soft: rgba(248, 113, 113, 0.16);
     --medio: #fbbf24;
     --medio-soft: rgba(251, 191, 36, 0.16);
-    --texto: #e5e7eb;
-    --texto-suave: #94a3b8;
-    --border: #1e293b;
-    --row-hover: rgba(129, 140, 248, 0.12);
+    --texto: #ffffff;
+    --texto-suave: #a3a3a3;
+    --border: #262626;
+    --row-hover: rgba(254, 81, 1, 0.10);
 
-    --glass-bg: rgba(255, 255, 255, 0.06);
-    --glass-bg-hover: rgba(255, 255, 255, 0.11);
-    --glass-border: rgba(255, 255, 255, 0.12);
-    --glass-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+    --glass-bg: rgba(255, 255, 255, 0.05);
+    --glass-bg-hover: rgba(255, 255, 255, 0.09);
+    --glass-border: rgba(255, 255, 255, 0.10);
+    --borde-acento: rgba(254, 81, 1, 0.45);
+    --glass-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
 }
 
 .glass {
@@ -74,12 +75,20 @@
 
 /*! general  */
 body {
-    font-family: "Inter", system-ui, -apple-system, Arial, sans-serif;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     background-color: var(--bg);
     background-image: var(--bg-gradient);
     background-attachment: fixed;
     color: var(--texto);
     max-width: 100vw;
+}
+
+/* los controles de formulario no heredan la fuente por defecto */
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
 }
 
 /*! NAVBAR  */
@@ -127,11 +136,6 @@ body {
 
 .navbar-link.activo {
     color: #fff;
-}
-
-.navbar-inicial {
-    font-weight: 700;
-    text-transform: uppercase;
 }
 
 .navbar-pill {
@@ -208,7 +212,7 @@ body {
     justify-content: center;
     z-index: 9999;
     pointer-events: all;
-    --carga-acento: var(--primario, #3b82f6);
+    --carga-acento: var(--primario, #fe5101);
     --carga-duracion: 3.6s;
 }
 
@@ -580,42 +584,6 @@ body {
     margin-top: 10px;
 }
 
-.modal-caja .imagen-login {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px;
-    margin-top: 5px;
-    width: 100%;
-    justify-content: space-evenly;
-    align-items: center;
-}
-
-.modal-caja .imagen-login button {
-    border: none;
-    cursor: pointer;
-}
-
-.modal-caja .imagen-login .seleccionada {
-    box-shadow: 0 0 2px 2px rgba(96, 165, 250, 0.951);
-    animation: pop 0.4s ease;
-}
-
-@keyframes pop {
-    0% {
-        transform: scale(0.80);
-    }
-
-    100% {
-        transform: scale(1);
-    }
-}
-
-.modal-caja .imagen-login img {
-    width: 45px;
-    height: 45px;
-    border-radius: 8px;
-}
-
 .modal-caja .btn-login {
     width: 100%;
     margin-top: 15px;
@@ -739,6 +707,8 @@ body {
     margin-top: 25px;
     width: 100%;
     gap: 60px;
+    /* aire abajo: la última card no queda pegada al borde */
+    padding-bottom: 60px;
 }
 
 .manejo-jornada .arrancar-jornada,
@@ -778,116 +748,6 @@ body {
     padding: 10px 20px;
     border-radius: 0 0 20px 20px;
     justify-self: center;
-}
-
-.form-user-jornada {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    z-index: 999;
-    height: 100vh;
-    width: 100vw;
-
-    background: var(--glass-bg);
-    backdrop-filter: blur(var(--glass-blur));
-    --webkit-backdrop-filter: blur(var(--glass-blur));
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow);
-}
-
-.form-user-jornada form {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-around;
-    align-items: center;
-    background-color: rgba(0, 0, 0, 0.214);
-    border-radius: 20px;
-    border: 4px solid var(--border);
-    height: 400px;
-    width: 350px;
-}
-
-.form-user-jornada label {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    color: var(--texto);
-}
-
-.form-user-jornada input {
-    padding: 5px;
-    width: 150px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-}
-
-.form-user-jornada textarea {
-    padding: 5px;
-    width: 300px;
-    height: 100px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-}
-
-
-.seleccion-jornada {
-    display: flex;
-
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 15px;
-}
-
-.seleccion-jornada h3 {
-    color: var(--texto);
-}
-
-.lista-seleccion-jornada {
-    display: flex;
-    flex-direction: column;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: 15px;
-}
-
-.lista-seleccion-jornada li {
-    list-style: none;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 10px;
-}
-
-.lista-seleccion-jornada li button {
-    width: 350px;
-    height: 50px;
-}
-
-.seleccion-jornada button,
-.form-user-jornada button {
-    width: 150px;
-    height: 50px;
-    font-size: 1.2rem;
-    color: var(--texto);
-    background: var(--glass-bg);
-    backdrop-filter: blur(var(--glass-blur));
-    --webkit-backdrop-filter: blur(var(--glass-blur));
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow);
-    border-radius: 10px;
-    cursor: pointer;
-}
-
-.acciones-form {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 10px;
 }
 
 /*! Pantalla admin Usuarios  */
@@ -946,22 +806,6 @@ body {
 .box-agregar .mas {
     font-size: 2.2rem;
     line-height: 1;
-}
-
-/* Empresas en celular: scroll horizontal */
-@media (max-width: 640px) {
-    .grid-boxes.scroll-x {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        justify-content: flex-start;
-        scroll-snap-type: x mandatory;
-        padding-bottom: 12px;
-    }
-
-    .grid-boxes.scroll-x .box {
-        flex: 0 0 160px;
-        scroll-snap-align: center;
-    }
 }
 
 .titulo-pantalla {
@@ -1176,40 +1020,7 @@ button.btn {
 }
 
 
-/*! Pantalla configuracion */
-.configuracion-empresa {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-top: 20px;
-}
-
-.configuracion-empresa form {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 20px;
-    padding: 20px;
-    border-radius: 5px;
-
-    background: var(--glass-bg);
-    backdrop-filter: blur(var(--glass-blur));
-    --webkit-backdrop-filter: blur(var(--glass-blur));
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow);
-}
-
-.configuracion-empresa form legend {
-    font-weight: bold;
-}
-
-.configuracion-empresa form button {
-    padding: 5px 3px;
-    background-color: var(--secundario);
-    border-radius: 5px;
-    font-weight: bold;
-}
-
+/*! Pantalla configuracion -> ver bloque CONFIGURACION al final del archivo */
 
 
 /*! User / Admin / HoursViewer */
@@ -1786,11 +1597,7 @@ button.btn {
     color: var(--medio);
 }
 
-@media (max-width: 420px) {
-    .campos-fila {
-        flex-direction: column;
-    }
-}
+/* (inicio/fin quedan lado a lado también en celular: ver FORMS EN MODAL) */
 
 
 
@@ -1896,7 +1703,7 @@ footer {
 
 /* ---------- Letra actual ---------- */
 .letter.activa {
-    border: 4px solid #2563eb;
+    border: 4px solid var(--primario);
     animation: flash .8s infinite;
     z-index: 2;
 }
@@ -1904,7 +1711,7 @@ footer {
 /* ---------- Tarjeta ---------- */
 .pregunta-actual {
     width: min(650px, 100%);
-    background: white;
+    background: var(--bg-card);
     border-radius: 15px;
     padding: 25px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, .15);
@@ -1975,7 +1782,7 @@ footer {
     height: 130px;
     border-radius: 50%;
     border: none;
-    background: #2563eb;
+    background: var(--primario);
     color: white;
     font-size: 1.1rem;
     font-weight: bold;
@@ -1986,4 +1793,964 @@ footer {
 
 .btn-centro:hover {
     transform: translate(-50%, -50%) scale(1.08);
+}
+
+/* =====================================================================
+   DIÁLOGOS PROPIOS (alerta / confirmar) - DialogoContext
+   ===================================================================== */
+.modal-fondo.modal-dialogo {
+    z-index: 120; /* por encima de cualquier otro modal (ej. peticiones) */
+}
+
+.dialogo-mensaje {
+    white-space: pre-line; /* respeta los \n del mensaje */
+    line-height: 1.5;
+    color: var(--texto);
+}
+
+
+/* =====================================================================
+   TOASTS (notificaciones de color que se desvanecen)
+   ===================================================================== */
+.toasts {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 130;
+    display: flex;
+    flex-direction: column-reverse; /* el más nuevo, abajo de todo */
+    align-items: center;
+    gap: 8px;
+    width: min(420px, calc(100vw - 32px));
+    pointer-events: none; /* el contenedor no bloquea clicks */
+}
+
+.toast {
+    --toast-color: #111111;
+    pointer-events: auto;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: var(--toast-color);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+    cursor: pointer;
+    animation: toastEntra .3s ease both;
+}
+
+/* colores fijos (no dependen del tema) para que el texto blanco siempre contraste */
+.toast-ok    { --toast-color: #059669; }
+.toast-error { --toast-color: #dc2626; }
+.toast-info  { --toast-color: #111111; }
+.toast-aviso { --toast-color: #d97706; }
+
+.toast-icono {
+    font-size: 1.1rem;
+    flex: 0 0 auto;
+}
+
+.toast.saliendo {
+    animation: toastSale .3s ease forwards; /* = DURACION_SALIDA en DialogoContext */
+}
+
+@keyframes toastEntra {
+    from { opacity: 0; transform: translateY(12px) scale(.96); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes toastSale {
+    from { opacity: 1; transform: none; }
+    to   { opacity: 0; transform: translateY(8px) scale(.96); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast,
+    .toast.saliendo {
+        animation-duration: .01s;
+    }
+}
+
+
+/* =====================================================================
+   ESTADOS DE JORNADA (helper estadoUbicacion)
+   ok / medio / error ya existen; se suman info (cargada a mano) y curso
+   ===================================================================== */
+.chip-info {
+    background: var(--primario-soft);
+    color: var(--primario);
+}
+
+.chip-curso {
+    background: rgba(127, 127, 127, .16);
+    color: var(--acento);
+}
+
+.jornada-card.estado-info {
+    border-left-color: var(--primario);
+}
+
+.jornada-card.estado-curso {
+    border-left-color: var(--acento);
+}
+
+
+/* =====================================================================
+   TRAMOS (inicio – fin, uno debajo del otro)
+   OJO: no usar la clase .tramo, ya existe (barrita animada de PantallaCarga)
+   ===================================================================== */
+.horario-tramos {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.horario-tramo {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.horario-tramo + .horario-tramo {
+    padding-top: 3px;
+    border-top: 1px solid var(--border); /* línea leve entre tramos */
+}
+
+/* en la tabla mobile cada celda es flex: que los tramos se alineen a la derecha */
+@media (max-width: 640px) {
+    .tabla td .horario-tramos {
+        align-items: flex-end;
+    }
+}
+
+
+/* =====================================================================
+   SELECCIÓN DE JORNADAS
+   ===================================================================== */
+.barra-seleccion {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    border-radius: 12px;
+    background: var(--primario-soft);
+    animation: aparecer .2s ease;
+}
+
+.barra-seleccion .grupo {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+}
+
+/* encabezado dentro de la caja de la tabla: "12 jornadas  [Seleccionar]" */
+.caja-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px 8px;
+    color: var(--texto-suave);
+}
+
+.panel-header-acciones {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-seleccionar {
+    padding: 5px 10px;
+    font-size: .8rem;
+}
+
+/* la caja que está seleccionando se marca */
+.tabla-wrap.seleccionando,
+.panel-jornadas.seleccionando {
+    box-shadow: 0 0 0 2px var(--primario), var(--glass-shadow);
+}
+
+.resumen-seleccion {
+    color: var(--texto-suave);
+    font-size: .95rem;
+}
+
+.resumen-seleccion strong {
+    color: var(--texto);
+}
+
+.check-seleccion {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--primario);
+    cursor: pointer;
+    pointer-events: none; /* el click lo maneja la fila/tarjeta entera */
+}
+
+.tabla tbody tr.seleccionable,
+.jornada-card.seleccionable {
+    cursor: pointer;
+    user-select: none;
+}
+
+.tabla tbody tr.seleccionada,
+.tabla tbody tr.seleccionada:hover {
+    background: var(--primario-soft);
+}
+
+/* con checkbox la tarjeta tiene: check, fecha, datos, duración */
+.jornada-card.seleccionable {
+    grid-template-columns: auto auto 1fr auto;
+}
+
+.jornada-card.seleccionada {
+    background: var(--primario-soft);
+    box-shadow: inset 0 0 0 2px var(--primario);
+}
+
+/* en cajas angostas (semanas) los botones bajan a otra línea */
+@media (max-width: 640px) {
+    .barra-seleccion .grupo {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
+
+/* =====================================================================
+   FICHAJE CON PAUSA (User.jsx)
+   ===================================================================== */
+.manejo-jornada .arrancar-jornada.en-curso {
+    background: #ff4d4d85;
+}
+
+.manejo-jornada .arrancar-jornada.en-pausa {
+    background: var(--medio-soft);
+}
+
+/* =====================================================================
+   NAVBAR CON ETIQUETAS (ícono + palabra chica debajo)
+   ===================================================================== */
+.navbar-link,
+.navbar-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: auto;
+    min-width: 52px;
+    padding: 6px 10px;
+}
+
+.navbar-icono {
+    font-size: 1.1rem;
+    line-height: 1.2;
+}
+
+.navbar-texto {
+    font-size: .62rem;
+    font-weight: 600;
+    letter-spacing: .02em;
+    line-height: 1;
+    color: var(--texto-suave);
+    transition: color .25s ease;
+}
+
+.navbar-link.activo .navbar-texto {
+    color: rgba(255, 255, 255, .9);
+}
+
+.navbar-salir:hover .navbar-texto {
+    color: var(--incorrecto);
+}
+
+@media (max-width: 480px) {
+    .navbar {
+        gap: 4px;
+        padding: 4px;
+    }
+
+    .navbar-links {
+        gap: 0;
+    }
+
+    .navbar-acciones {
+        gap: 0;
+        padding-left: 4px;
+    }
+
+    .navbar-link,
+    .navbar-btn {
+        min-width: 46px;
+        padding: 6px 5px;
+    }
+
+    .navbar-texto {
+        font-size: .58rem;
+    }
+}
+
+
+/* =====================================================================
+   CONFIGURACIÓN DE EMPRESA
+   ===================================================================== */
+.configuracion-empresa {
+    width: min(760px, 100%);
+    margin: 0 auto;
+    padding: 0 16px 32px;
+}
+
+.config-header {
+    text-align: center;
+    margin-bottom: 18px;
+}
+
+.config-header .titulo-pantalla {
+    padding-bottom: 4px;
+}
+
+.config-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.config-card {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px;
+    animation: aparecer .3s ease both;
+}
+
+.config-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.config-card-header h3 {
+    font-size: 1.05rem;
+    margin-bottom: 4px;
+}
+
+.config-card-header p {
+    font-size: .88rem;
+    text-align: left;
+}
+
+.config-aviso {
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--medio-soft);
+    color: var(--texto);
+    font-size: .9rem;
+}
+
+.config-mapa-pie {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: -6px;
+}
+
+.config-mapa-pie small {
+    color: var(--texto-suave);
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.config-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.config-campo-titulo {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: .9rem;
+    font-weight: 600;
+    color: var(--texto-suave);
+}
+
+.config-campo-titulo strong {
+    font-size: 1rem;
+    color: var(--primario);
+    font-variant-numeric: tabular-nums;
+}
+
+.config-segmentado {
+    width: 100%;
+}
+
+.config-ejemplo {
+    font-size: .85rem;
+    color: var(--texto-suave);
+}
+
+.config-ejemplo strong {
+    color: var(--texto);
+}
+
+/* slider de rango */
+.slider {
+    width: 100%;
+    accent-color: var(--primario);
+    cursor: pointer;
+}
+
+.chips-rapidos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.input-chico {
+    width: 96px;
+    padding: 8px 10px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.chips-rapidos .input-chico {
+    margin-left: auto;
+}
+
+/* stepper - [ 0.5 ] + */
+.stepper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.stepper .btn {
+    width: 40px;
+    padding: 8px 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+/* switch on/off */
+.switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    cursor: pointer;
+    user-select: none;
+}
+
+.switch input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.switch-pista {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--border);
+    transition: background .25s;
+}
+
+.switch-pista::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+    transition: transform .25s cubic-bezier(.4, 0, .2, 1);
+}
+
+.switch input:checked + .switch-pista {
+    background: var(--gradiente);
+}
+
+.switch input:checked + .switch-pista::after {
+    transform: translateX(20px);
+}
+
+.switch input:focus-visible + .switch-pista {
+    outline: 2px solid var(--primario);
+    outline-offset: 2px;
+}
+
+.switch-texto {
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--texto-suave);
+    min-width: 8ch;
+}
+
+/* barra de guardar: queda pegada abajo mientras se scrollea */
+.config-guardar {
+    position: sticky;
+    bottom: 16px;
+    z-index: 5;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    font-size: .9rem;
+    color: var(--texto-suave);
+    transition: box-shadow .25s, border-color .25s;
+}
+
+.config-guardar.con-cambios {
+    color: var(--texto);
+    border-color: var(--primario);
+    box-shadow: 0 8px 30px var(--primario-soft);
+}
+
+@media (max-width: 640px) {
+    .config-card {
+        padding: 16px;
+    }
+
+    .config-card-header {
+        flex-direction: column;
+    }
+
+    .config-guardar {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+}
+
+
+/* =====================================================================
+   PERFIL (reusa las tarjetas de configuración)
+   ===================================================================== */
+.perfil-fila {
+    display: flex;
+    gap: 8px;
+}
+
+.perfil-fila .input {
+    flex: 1;
+    min-width: 0;
+}
+
+.perfil-empresa {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.perfil-empresa + .perfil-empresa {
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.perfil .config-card-header p strong {
+    color: var(--texto);
+}
+
+
+/* =====================================================================
+   INPUT DE CONTRASEÑA CON "VER"
+   ===================================================================== */
+.input-password {
+    position: relative;
+    width: 100%;
+}
+
+.input-password input {
+    width: 100%;
+    padding-right: 44px; /* lugar para el botón */
+}
+
+.ver-password {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.ver-password:hover {
+    background: var(--glass-bg-hover);
+}
+
+/* en el login los inputs tienen margin-top: centrar respecto del input */
+.modal-caja .input-password .ver-password {
+    top: calc(50% + 5px);
+}
+
+
+/* =====================================================================
+   FICHAJE: Pausar/Reanudar debajo de la card
+   ===================================================================== */
+.manejo-jornada .bloque-fichaje {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+.manejo-jornada .btn-pausa {
+    height: 64px;
+    width: 300px;
+    font-size: 1.2rem;
+    border-width: 4px;
+    border-radius: 16px;
+    background: var(--medio-soft);
+}
+
+.manejo-jornada .btn-pausa.reanudar {
+    background: var(--primario-soft);
+}
+
+/* =====================================================================
+   EMPRESAS: se acomodan en filas (antes scroll horizontal en celu)
+   ===================================================================== */
+@media (max-width: 640px) {
+    .grid-empresas {
+        padding: 16px;
+        gap: 12px;
+    }
+
+    .grid-empresas .box {
+        width: calc(50% - 6px);
+        max-width: 180px;
+    }
+}
+
+/* =====================================================================
+   LOGIN / FORMS EN CELULAR
+   ===================================================================== */
+/* iOS hace zoom al enfocar un campo con letra < 16px */
+@media (max-width: 768px) {
+    input,
+    select,
+    textarea {
+        font-size: 16px;
+    }
+}
+
+.link-boton {
+    display: block;
+    margin: 10px auto 0;
+    background: none;
+    border: none;
+    font: inherit;
+    font-size: 0.9rem;
+    padding: 0;
+}
+
+.link-boton:disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+.verificar-email h2 {
+    margin-bottom: 10px;
+}
+
+/* =====================================================================
+   AVISO DE VERSIÓN NUEVA
+   ===================================================================== */
+.aviso-actualizacion {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    color: var(--texto);
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    font-size: .95rem;
+}
+
+/* =====================================================================
+   ÍCONOS (public/img/*.webp, componente Icono)
+   ===================================================================== */
+.icono {
+    display: inline-block;
+    object-fit: contain;
+    flex-shrink: 0;
+    user-select: none;
+}
+
+/* los de línea negra, en blanco con el tema oscuro */
+.dark-mode .icono-mono {
+    filter: invert(1);
+}
+
+.navbar-icono .icono {
+    display: block;
+}
+
+.btn-seleccionar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Botones grandes del inicio del usuario: ícono arriba, texto abajo */
+.manejo-jornada button:has(.icono) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* =====================================================================
+   FORMS EN MODAL (agregar jornada admin + solicitudes del usuario)
+   ===================================================================== */
+/* En flex, un input no se achica por debajo de su ancho "natural" (los
+   date/time de iOS son anchos) y se sale del modal: min-width 0 lo evita */
+.campo,
+.campo .input {
+    min-width: 0;
+}
+
+.campo .input {
+    max-width: 100%;
+}
+
+textarea.input {
+    resize: vertical;
+    min-height: 80px;
+}
+
+/* iOS: los date/time vienen con estilo propio y alto distinto */
+.campo input[type="date"].input,
+.campo input[type="time"].input {
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 46px;
+    text-align: left;
+}
+
+.campo input[type="date"].input::-webkit-date-and-time-value,
+.campo input[type="time"].input::-webkit-date-and-time-value {
+    text-align: left;
+}
+
+/* Lista para elegir una jornada (modificar / eliminar) */
+.lista-elegir-jornada {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 40vh;
+    overflow-y: auto;
+    padding: 2px;
+}
+
+.opcion-jornada {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--texto);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+
+.opcion-jornada:hover {
+    background: var(--primario-soft);
+}
+
+.opcion-jornada strong {
+    text-transform: capitalize;
+    min-width: 110px;
+}
+
+.opcion-jornada input[type="radio"] {
+    accent-color: var(--incorrecto);
+    width: 18px;
+    height: 18px;
+    margin: 0;
+}
+
+.opcion-jornada.elegida {
+    border-color: var(--incorrecto);
+    background: var(--incorrecto-soft);
+}
+
+.opcion-jornada.actual {
+    cursor: default;
+    background: var(--primario-soft);
+}
+
+/* Celular: modal casi a pantalla completa, botones a lo ancho */
+@media (max-width: 480px) {
+    .modal-fondo {
+        padding: 10px;
+    }
+
+    .modal {
+        width: 100%;
+        max-height: 92dvh;
+        padding: 18px 16px;
+        gap: 12px;
+    }
+
+    .modal .acciones-modal {
+        flex-wrap: wrap;
+    }
+
+    .modal .acciones-modal > .btn {
+        flex: 1 1 auto;
+        min-height: 44px;
+    }
+
+    .campos-fila {
+        gap: 10px;
+    }
+}
+
+
+/* =====================================================================
+   BORDES CON ACENTO (#fe5101)
+   Cards y botones que sobre fondo blanco/negro quedaban "sueltos".
+   Va al final para pisar los bordes neutros de arriba.
+   ===================================================================== */
+
+/* cards y paneles de vidrio (la navbar queda con borde neutro) */
+.glass:not(.navbar),
+.grafico-card,
+.cards-resumen .card,
+.pregunta-actual,
+.pantalla-empresas .codigos,
+.modal,
+.modal-caja {
+    border: 1px solid var(--borde-acento);
+}
+
+.pantalla-empresas .codigos {
+    border-radius: var(--radio);
+}
+
+/* tarjetas de jornada: el borde izquierdo sigue marcando el estado */
+.jornada-card {
+    border-top: 1px solid var(--borde-acento);
+    border-right: 1px solid var(--borde-acento);
+    border-bottom: 1px solid var(--borde-acento);
+}
+
+/* botones y filas clickeables */
+.btn-glass,
+.pill:not(.activo),
+.segmentado,
+.fila-peticion,
+.opcion-jornada:not(.elegida),
+.pantalla-empresas .empresas ul li {
+    border-color: var(--borde-acento);
+}
+
+.btn-glass:hover,
+.pill:not(.activo):hover,
+.fila-peticion:hover,
+.opcion-jornada:not(.elegida):hover,
+.pantalla-empresas .empresas ul li:hover,
+.box:hover {
+    border-color: var(--primario);
+}
+
+/* fichaje: el botón grande va sin borde (lo enmarca la card);
+   el de pausa conserva el suyo */
+.manejo-jornada button:not(.btn-pausa) {
+    border: 0;
+}
+
+.manejo-jornada .btn-pausa {
+    border-color: var(--borde-acento);
+}
+
+
+/* borde finito que envuelve toda la card de fichaje
+   (título + botón + tiempo/pendientes), junto con su fondo glass */
+.manejo-jornada .arrancar-jornada,
+.solicitar-jornada,
+.modificar-jornada,
+.borrar-jornada {
+    border: 2px solid var(--color-card, var(--primario));
+}
+
+/* cada card toma el color de su botón (los inline de User.jsx, sin transparencia) */
+.manejo-jornada .arrancar-jornada          { --color-card: var(--primario); }
+.manejo-jornada .arrancar-jornada.en-curso { --color-card: #ff4d4d; }
+.manejo-jornada .arrancar-jornada.en-pausa { --color-card: var(--medio); }
+.solicitar-jornada                         { --color-card: #09a5e7; }
+.modificar-jornada                         { --color-card: #110a97; }
+.borrar-jornada                            { --color-card: #ff4d4d; }
+
+/* el azul oscuro casi no se ve sobre negro: un tono más claro en oscuro */
+.dark-mode .modificar-jornada              { --color-card: #5b54e8; }
+
+/* =====================================================================
+   EFECTO PRESIONADO en todos los botones
+   Usa la propiedad `scale` (no `transform`) para no pisar los transform
+   que ya tienen algunos botones (ej. .btn-centro centrado con translate).
+   ===================================================================== */
+button,
+.btn,
+[role="button"] {
+    -webkit-tap-highlight-color: transparent;
+    transition-property: scale, filter, background, background-color, border-color, box-shadow, color, transform, opacity;
+    transition-duration: .12s;
+}
+
+button:active:not(:disabled),
+.btn:active:not(:disabled),
+[role="button"]:active {
+    scale: .96;
+    filter: brightness(.92);
+}
+
+/* los grandes del fichaje se hunden un poco más */
+.manejo-jornada button:active:not(:disabled) {
+    scale: .94;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button:active:not(:disabled),
+    .btn:active:not(:disabled),
+    [role="button"]:active {
+        scale: 1;
+    }
 }

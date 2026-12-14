@@ -1,20 +1,26 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
+import Icono from "./Icono";
+
+// Ícono + palabra chica debajo (afuera del componente: si se define
+// adentro, React lo trata como un componente nuevo en cada render)
+function Item({ icono, texto }) {
+    return (
+        <>
+            <span className="navbar-icono" aria-hidden="true">{icono}</span>
+            <span className="navbar-texto">{texto}</span>
+        </>
+    );
+}
 
 export default function Navbar() {
-    const { user, datos, logout, empresaActivaId, rolActual } = useAuth();
+    // empresaNavegacionId/rolNavegacion: la empresa actual o la última visitada,
+    // así en /perfil siguen apareciendo inicio/config/horas.
+    const { user, datos, logout, empresaNavegacionId: empresaId, rolNavegacion: rol } = useAuth();
     const { pathname } = useLocation();
     const navigate = useNavigate();
-    const rutaHome = `/empresas/${empresaActivaId}`;
-
-    const [darkMode, setDarkMode] = useState(() => localStorage.getItem("theme") === "dark");
-
-    useEffect(() => {
-        const root = document.documentElement;
-        root.classList.toggle("dark-mode", darkMode);
-        localStorage.setItem("theme", darkMode ? "dark" : "light");
-    }, [darkMode]);
+    const rutaHome = `/empresas/${empresaId}`;
 
     //! Píldora animada
     const linksRef = useRef(null);
@@ -37,7 +43,7 @@ export default function Navbar() {
     // useLayoutEffect: mide antes del paint, evita parpadeo
     useLayoutEffect(() => {
         medirPill();
-    }, [pathname, rolActual, empresaActivaId, datos?.nombre]);
+    }, [pathname, rol, empresaId, datos?.nombre]);
 
     useEffect(() => {
         window.addEventListener("resize", medirPill);
@@ -65,41 +71,36 @@ export default function Navbar() {
                         }}
                     />
 
-                    <NavLink to="/empresas" end className={claseLink} aria-label="Empresas">🏢</NavLink>
+                    <NavLink to="/empresas" end className={claseLink}>
+                        <Item icono={<Icono nombre="empresas" tamano={22} />} texto="empresas" />
+                    </NavLink>
 
-                    {empresaActivaId && (
-                        <NavLink to={rutaHome} end className={claseLink} aria-label="Mi página">
-                            <span className="navbar-inicial">{datos?.nombre?.[0]}</span>
+                    {empresaId && (
+                        <NavLink to={rutaHome} end className={claseLink}>
+                            <Item icono={<Icono nombre="home" tamano={22} />} texto="inicio" />
                         </NavLink>
                     )}
 
-                    {rolActual === "admin" && empresaActivaId && (
-                        <NavLink
-                            to={`/empresas/${empresaActivaId}/admin/configuracion`}
-                            className={claseLink}
-                            aria-label="Configuración"
-                        >
-                            ⚙️
+                    {rol === "admin" && empresaId && (
+                        <NavLink to={`/empresas/${empresaId}/admin/configuracion`} className={claseLink}>
+                            <Item icono="⚙️" texto="config" />
                         </NavLink>
                     )}
 
-                    {rolActual === "usuario" && empresaActivaId && (
-                        <NavLink
-                            to={`/empresas/${empresaActivaId}/user/misHoras/${user.uid}`}
-                            className={claseLink}
-                            aria-label="Mis horas"
-                        >
-                            📆
+                    {rol === "usuario" && empresaId && (
+                        <NavLink to={`/empresas/${empresaId}/user/misHoras/${user.uid}`} className={claseLink}>
+                            <Item icono={<Icono nombre="calendario" tamano={22} />} texto="horas" />
                         </NavLink>
                     )}
+
+                    <NavLink to="/perfil" className={claseLink}>
+                        <Item icono={<Icono nombre="perfil" tamano={22} />} texto="perfil" />
+                    </NavLink>
                 </div>
 
                 <div className="navbar-acciones">
-                    <button className="navbar-btn" onClick={() => setDarkMode((p) => !p)} aria-label="Cambiar tema">
-                        {darkMode ? "🌙" : "☀️"}
-                    </button>
-                    <button className="navbar-btn navbar-salir" onClick={handleLogout}>
-                        ✖️ Salir
+                    <button className="navbar-btn navbar-salir" onClick={handleLogout} aria-label="Cerrar sesión">
+                        <Item icono={<Icono nombre="cerrar-sesion" tamano={22} />} texto="salir" />
                     </button>
                 </div>
             </nav>

@@ -1,29 +1,19 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { getJornadasRecientes } from "../../services/jornadas.service";
-import { contabilizarHoras } from "../../helpers/time.helpers";
+import { calcularDuracion, cruzaMedianoche, formatearHorasDecimal, horaCorta } from "../../helpers/time.helpers";
+import { fechaCorta } from "../../helpers/jornada.helpers";
+import { useJornadaActiva } from "../../context/jornadaContext";
+import HorarioJornada from "../hours/HorarioJornada";
+import Modal from "../layout/Modal";
 
 const DIAS_ATRAS = 5;
-
-// inicio/fin en la jornada están guardados con toLocaleTimeString()
-// (ej: "6:38:58 p.m."), pero <input type="time"> necesita "HH:MM".
-// Best-effort: si no se puede parsear, queda vacío y lo completa a mano.
-const aInputTime = (horaTexto) => {
-    try {
-        const ref = new Date(`2000-01-01 ${horaTexto}`);
-        if (isNaN(ref.getTime())) return "";
-        const hh = String(ref.getHours()).padStart(2, "0");
-        const mm = String(ref.getMinutes()).padStart(2, "0");
-        return `${hh}:${mm}`;
-    } catch {
-        return "";
-    }
-};
 
 // tipo "editar": el usuario elige una jornada propia (últimos 5 días) y
 // propone nuevos horarios. guardar({ fecha, jornadaId, payload, mensaje }).
 const FormEditarJornada = ({ cerrar, guardar }) => {
     const { user, empresaActivaId } = useAuth();
+    const { configuracion } = useJornadaActiva();
 
     const [jornadas, setJornadas] = useState([]);
     const [cargandoLista, setCargandoLista] = useState(true);
@@ -49,20 +39,11 @@ const FormEditarJornada = ({ cerrar, guardar }) => {
 
     const seleccionar = (jornada) => {
         setSeleccionada(jornada);
-        setInicio(jornada.inicio ? aInputTime(jornada.inicio) : "");
-        setFin(jornada.fin ? aInputTime(jornada.fin) : "");
-    };
-
-    const calcularDuracion = () => {
-        const parseTime = (t) => {
-            if (!t) return 0;
-            const [h = 0, m = 0] = t.split(":").map(Number);
-            return h * 3600 + m * 60;
-        };
-        let inicial = parseTime(inicio);
-        let final = parseTime(fin);
-        if (final <= inicial) final += 24 * 3600;
-        return contabilizarHoras(final - inicial);
+        // horaCorta: las jornadas viejas tienen "6:38:58 p.m." y el
+        // <input type="time"> necesita "HH:MM". inicio/fin = primer inicio
+        // y último fin (si tuvo pausas, se edita el rango completo).
+        setInicio(horaCorta(jornada.inicio));
+        setFin(horaCorta(jornada.fin));
     };
 
     const handleSubmit = async (e) => {
@@ -88,14 +69,18 @@ const FormEditarJornada = ({ cerrar, guardar }) => {
             ...seleccionada,
             inicio,
             fin,
-            duracion: calcularDuracion(),
+            // la edición es un único rango: reemplaza los tramos (pausas)
+            tramos: [{ inicio, fin }],
+            duracion: calcularDuracion(inicio, fin, configuracion),
             mensaje: "jornada editada",
         };
         delete payload.id; // no es un campo del doc, es el id del doc en sí
 
         setCargando(true);
         try {
-            await guardar({ fecha: seleccionada.fecha, jornadaId: seleccionada.id, payload, mensaje });
+            // false = el usuario no quiso reemplazar una pendiente: el form queda abierto
+            const enviada = await guardar({ fecha: seleccionada.fecha, jornadaId: seleccionada.id, payload, mensaje });
+            if (enviada === false) return;
             cerrar();
         } catch (err) {
             console.error("Error al enviar la solicitud", err);
@@ -105,63 +90,85 @@ const FormEditarJornada = ({ cerrar, guardar }) => {
         }
     };
 
-    if (cargandoLista) return <p>Cargando tus jornadas recientes...</p>;
+    const duracionPreview = inicio && fin ? calcularDuracion(inicio, fin, configuracion) : null;
+    const cerrarSiLibre = () => { if (!cargando) cerrar(); };
 
+    // Paso 1: elegir la jornada
     if (!seleccionada) {
         return (
-            <div className="form-user-jornada seleccion-jornada">
-                <h3>Editar jornada</h3>
-                {jornadas.length === 0 ? (
-                    <p>No tenés jornadas en los últimos {DIAS_ATRAS} días.</p>
+            <Modal titulo="Modificar jornada" cerrar={cerrarSiLibre}>
+                <p className="texto-suave">Elegí cuál querés corregir (últimos {DIAS_ATRAS} días).</p>
+                {cargandoLista ? (
+                    <p className="vacio">Cargando tus jornadas...</p>
+                ) : jornadas.length === 0 ? (
+                    <p className="vacio">No tenés jornadas en los últimos {DIAS_ATRAS} días.</p>
                 ) : (
-                    <ul className="lista-seleccion-jornada">
+                    <ul className="lista-elegir-jornada">
                         {jornadas.map((j) => (
                             <li key={j.id}>
-                                <button type="button" onClick={() => seleccionar(j)}>
-                                    {j.fecha} — {j.inicio} a {j.fin || "(sin finalizar)"}
+                                <button type="button" className="opcion-jornada" onClick={() => seleccionar(j)}>
+                                    <strong>{fechaCorta(j.fecha)}</strong>
+                                    <HorarioJornada jornada={j} />
                                 </button>
                             </li>
                         ))}
                     </ul>
                 )}
                 {error && <p className="error">{error}</p>}
-                <button type="button" onClick={cerrar}>Cancelar</button>
-            </div>
+                <div className="acciones-modal">
+                    <button type="button" className="btn btn-glass" onClick={cerrar}>Cancelar</button>
+                </div>
+            </Modal>
         );
     }
 
+    // Paso 2: nuevos horarios + motivo
     return (
+        <Modal titulo={`Modificar ${fechaCorta(seleccionada.fecha)}`} cerrar={cerrarSiLibre}>
+            <form onSubmit={handleSubmit} className="form-modal">
+                <div className="opcion-jornada actual">
+                    <span className="texto-suave">Ahora:</span>
+                    <HorarioJornada jornada={seleccionada} />
+                </div>
 
-        <div className="form-user-jornada">
+                <div className="campos-fila">
+                    <label className="campo">
+                        <span>Inicio</span>
+                        <input className="input" type="time" value={inicio} required
+                            onChange={(e) => setInicio(e.target.value)} />
+                    </label>
+                    <label className="campo">
+                        <span>Fin</span>
+                        <input className="input" type="time" value={fin} required
+                            onChange={(e) => setFin(e.target.value)} />
+                    </label>
+                </div>
 
-            <form onSubmit={handleSubmit} className="form-peticion">
-                <h3>Editar jornada del {seleccionada.fecha}</h3>
-                <label>
-                    Inicio
-                    <input type="time" value={inicio} onChange={(e) => setInicio(e.target.value)} required />
-                </label>
-                <label>
-                    Fin
-                    <input type="time" value={fin} onChange={(e) => setFin(e.target.value)} required />
-                </label>
-                <label>
-                    Motivo
-                    <textarea
-                        value={mensaje}
+                {duracionPreview != null && (
+                    <div className="duracion-preview">
+                        <span>Duración</span>
+                        <strong>{formatearHorasDecimal(duracionPreview)}</strong>
+                        {cruzaMedianoche(inicio, fin) && <small>Termina al día siguiente</small>}
+                    </div>
+                )}
+
+                <label className="campo">
+                    <span>Motivo</span>
+                    <textarea className="input" rows={3} value={mensaje} required
                         onChange={(e) => setMensaje(e.target.value)}
-                        placeholder="¿Qué hay que corregir?"
-                        required
-                    />
+                        placeholder="¿Qué hay que corregir?" />
                 </label>
+
                 {error && <p className="error">{error}</p>}
-                <div className="acciones-form">
-                    <button type="button" onClick={() => setSeleccionada(null)} disabled={cargando}>Volver</button>
-                    <button type="submit" disabled={cargando}>{cargando ? "Enviando..." : "Enviar solicitud"}</button>
+
+                <div className="acciones-modal">
+                    <button type="button" className="btn btn-glass" onClick={() => setSeleccionada(null)} disabled={cargando}>Volver</button>
+                    <button type="submit" className="btn btn-primario" disabled={cargando}>
+                        {cargando ? "Enviando..." : "Enviar solicitud"}
+                    </button>
                 </div>
             </form>
-
-
-        </div>
+        </Modal>
     );
 };
 

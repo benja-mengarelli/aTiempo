@@ -5,11 +5,25 @@ import {
     setDoc,
     writeBatch,
 } from 'firebase/firestore';
+import { marcaActualizacion } from './jornadas.service';
 
 /**
- * Crea una petición. Como ahora se borra al resolverse (aprobada o
- * rechazada), "existir en la colección" ya significa "pendiente" - no
- * hace falta un campo estado.
+ * Id de la petición = la "cosa" sobre la que se pide el cambio. Así hay
+ * como mucho UNA petición pendiente por cosa, y al aprobar en bulk nunca
+ * se aplican dos cambios sobre lo mismo:
+ *   editar / eliminar -> el id de la jornada
+ *   agregar           -> usuario + fecha (todavía no hay jornada): una
+ *                        solicitud de alta pendiente por día
+ */
+export function idPeticion(userId, tipo, { jornadaId, fecha }) {
+    if (tipo === "agregar") return `agregar-${userId}-${fecha}`;
+    return jornadaId;
+}
+
+/**
+ * Crea (o reemplaza, si ya había una con el mismo id) una petición. Como
+ * se borra al resolverse (aprobada o rechazada), "existir en la colección"
+ * ya significa "pendiente" - no hace falta un campo estado.
  *
  * tipo: "agregar" | "editar" | "eliminar"
  * datos esperados según tipo:
@@ -18,9 +32,9 @@ import {
  *   eliminar -> { fecha, jornadaId, mensaje }
  */
 export async function crearPeticion(empresaId, userId, nombre, tipo, datos) {
-    
-    const peticionId = datos.jornadaId ?? `sin-jornada-${userId}`;
-    
+
+    const peticionId = idPeticion(userId, tipo, datos);
+
     const ref = doc(
         db,
         "empresas",
@@ -64,12 +78,13 @@ export async function bulk_aprobarPeticiones(empresaId, peticiones) {
                     const newJornadaRef = doc(collection(db, 'empresas', empresaId, 'jornadas'));
                     batch.set(newJornadaRef, {
                         ...peticion.payload,
+                        ...marcaActualizacion(),
                     });
                     break;
                 }
                 case 'editar': {
                     const jornadaRef = doc(db, 'empresas', empresaId, 'jornadas', peticion.jornadaId);
-                    batch.update(jornadaRef, { ...peticion.payload });
+                    batch.update(jornadaRef, { ...peticion.payload, ...marcaActualizacion() });
                     break;
                 }
                 case 'eliminar': {

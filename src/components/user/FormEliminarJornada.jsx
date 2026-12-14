@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { getJornadasRecientes } from "../../services/jornadas.service";
+import HorarioJornada from "../hours/HorarioJornada";
+import Modal from "../layout/Modal";
+import { fechaCorta } from "../../helpers/jornada.helpers";
 
 const DIAS_ATRAS = 5;
 
@@ -44,7 +47,9 @@ const FormEliminarJornada = ({ cerrar, guardar }) => {
 
         setCargando(true);
         try {
-            await guardar({ fecha: seleccionada.fecha, jornadaId: seleccionada.id, mensaje });
+            // false = el usuario no quiso reemplazar una pendiente: el form queda abierto
+            const enviada = await guardar({ fecha: seleccionada.fecha, jornadaId: seleccionada.id, mensaje });
+            if (enviada === false) return;
             cerrar();
         } catch (err) {
             console.error("Error al enviar la solicitud", err);
@@ -54,48 +59,50 @@ const FormEliminarJornada = ({ cerrar, guardar }) => {
         }
     };
 
-    if (cargandoLista) return <p>Cargando tus jornadas recientes...</p>;
-
     return (
-        <div className="form-user-jornada">
-
-            <form onSubmit={handleSubmit} className="form-peticion">
-                <h3>Eliminar jornada</h3>
-                {jornadas.length === 0 ? (
-                    <p>No tenés jornadas en los últimos {DIAS_ATRAS} días.</p>
+        <Modal titulo="Eliminar jornada" cerrar={() => { if (!cargando) cerrar(); }}>
+            <form onSubmit={handleSubmit} className="form-modal">
+                <p className="texto-suave">Elegí cuál querés que se borre (últimos {DIAS_ATRAS} días).</p>
+                {cargandoLista ? (
+                    <p className="vacio">Cargando tus jornadas...</p>
+                ) : jornadas.length === 0 ? (
+                    <p className="vacio">No tenés jornadas en los últimos {DIAS_ATRAS} días.</p>
                 ) : (
-                    <ul className="lista-seleccion-jornada">
+                    <ul className="lista-elegir-jornada">
                         {jornadas.map((j) => (
                             <li key={j.id}>
-                                <label>
+                                <label className={`opcion-jornada ${seleccionada?.id === j.id ? "elegida" : ""}`}>
                                     <input
                                         type="radio"
                                         name="jornadaAEliminar"
                                         checked={seleccionada?.id === j.id}
                                         onChange={() => setSeleccionada(j)}
                                     />
-                                    {j.fecha} — {j.inicio} a {j.fin || "(sin finalizar)"}
+                                    <strong>{fechaCorta(j.fecha)}</strong>
+                                    <HorarioJornada jornada={j} />
                                 </label>
                             </li>
                         ))}
                     </ul>
                 )}
-                <label>
-                    Motivo
-                    <textarea
-                        value={mensaje}
+
+                <label className="campo">
+                    <span>Motivo</span>
+                    <textarea className="input" rows={3} value={mensaje} required
                         onChange={(e) => setMensaje(e.target.value)}
-                        placeholder="¿Por qué hay que eliminarla?"
-                        required
-                    />
+                        placeholder="¿Por qué hay que eliminarla?" />
                 </label>
+
                 {error && <p className="error">{error}</p>}
-                <div className="acciones-form">
-                    <button type="button" onClick={cerrar} disabled={cargando}>Cancelar</button>
-                    <button type="submit" disabled={cargando || !seleccionada}>{cargando ? "Enviando..." : "Enviar solicitud"}</button>
+
+                <div className="acciones-modal">
+                    <button type="button" className="btn btn-glass" onClick={cerrar} disabled={cargando}>Cancelar</button>
+                    <button type="submit" className="btn btn-peligro" disabled={cargando || !seleccionada}>
+                        {cargando ? "Enviando..." : "Pedir eliminación"}
+                    </button>
                 </div>
             </form>
-        </div>
+        </Modal>
     );
 };
 

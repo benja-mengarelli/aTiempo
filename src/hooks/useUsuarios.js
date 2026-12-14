@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { getUsuarios, desactivarUsuario } from "../services/usuarios.service";
+import { useDialogo } from "../context/DialogoContext";
 
 export function useUsuarios(empresaId) {
     const [usuarios, setUsuarios] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState(null);
+    const { confirmar, notificar } = useDialogo();
 
     useEffect(() => {
         if (!empresaId) {
@@ -28,15 +30,22 @@ export function useUsuarios(empresaId) {
         cargar();
     }, [empresaId]);
 
-    const eliminarUsuario = async (id) => {
-        if (!window.confirm("¿Seguro que quieres eliminar este usuario?")) return;
+    const eliminarUsuario = async (id, nombre = "este usuario") => {
+        const ok = await confirmar(`¿Quitar a ${nombre} de la empresa?`, {
+            titulo: "Eliminar usuario",
+            textoConfirmar: "Eliminar",
+            peligro: true,
+        });
+        if (!ok) return;
 
         try {
             await desactivarUsuario(id, empresaId);
             // Ahora es una baja real de la empresa (no un flag): lo sacamos del listado.
             setUsuarios(prev => prev.filter(u => u.id !== id));
+            notificar(`${nombre} fue quitado de la empresa`, "ok");
         } catch (e) {
-            alert("Error al eliminar el usuario")
+            console.error("Error al eliminar el usuario", e);
+            notificar("No se pudo eliminar el usuario", "error");
         }
     };
 

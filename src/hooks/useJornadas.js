@@ -1,28 +1,13 @@
-import { useEffect, useState } from 'react';
-import { subscribeJornadas, getJornadas } from '../services/jornadas.service';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { suscribirJornadasCacheadas } from '../services/jornadasCache';
 
-export default function useJornadas(empresaId,userId) {
+// Jornadas de un usuario en una empresa, desde el caché incremental
+// (ver services/jornadasCache.js). Se actualiza sola en tiempo real.
+export default function useJornadas(empresaId, userId) {
     const [jornadas, setJornadas] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-
-    async function refresh() {
-        if (!userId || !empresaId) {
-            setJornadas([]);
-            setLoading(false);
-            return;
-        }
-
-        setLoading(true);
-        try {
-            const data = await getJornadas(empresaId, userId);
-            setJornadas(data);
-        } catch (err) {
-            setError(err);
-        } finally {
-            setLoading(false);
-        }
-    }
+    const suscripcion = useRef(null);
 
     useEffect(() => {
         if (!userId || !empresaId) {
@@ -32,7 +17,8 @@ export default function useJornadas(empresaId,userId) {
         }
 
         setLoading(true);
-        const unsubscribe = subscribeJornadas(
+        setError(null);
+        const sus = suscribirJornadasCacheadas(
             empresaId,
             userId,
             (data) => {
@@ -40,12 +26,20 @@ export default function useJornadas(empresaId,userId) {
                 setLoading(false);
             },
             (err) => {
+                console.error("Error al sincronizar jornadas", err);
                 setError(err);
                 setLoading(false);
             }
         );
-        return () => unsubscribe();
-    }, [userId]);
+        suscripcion.current = sus;
+        return () => {
+            sus.cancelar();
+            suscripcion.current = null;
+        };
+    }, [empresaId, userId]);
 
-    return { jornadas, loading, error, refresh };
+    // Saca jornadas recién borradas sin esperar la lápida del servidor
+    const olvidar = useCallback((ids) => suscripcion.current?.olvidar(ids), []);
+
+    return { jornadas, loading, error, olvidar };
 }

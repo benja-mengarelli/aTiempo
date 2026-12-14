@@ -1,7 +1,8 @@
-import { Navigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import HoursViewer from "../hours/HoursViewer";
 import PantallaCarga from "../layout/PantallaCarga";
+import Redirigir from "../layout/Redirigir";
 
 export default function VerHoras() {
     const { id } = useParams();
@@ -10,9 +11,8 @@ export default function VerHoras() {
     if (cargando) return <PantallaCarga />;
 
     if (!user || !id || rolActual !== "admin") {
-        alert("No tienes permiso para ver esta pagina")
-        return <Navigate to="/" replace/>
+        return <Redirigir to="/" mensaje="No tenés permiso para ver esta página." />;
     }
 
-    return <HoursViewer userId={id} />
+    return <HoursViewer userId={id} />;
 }

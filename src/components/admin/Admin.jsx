@@ -1,4 +1,4 @@
-import { Navigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useUsuarios } from "../../hooks/useUsuarios";
 import { usePeticionesAdmin } from "./UsePeticionesAdmin";
@@ -7,6 +7,7 @@ import { useState } from "react";
 import PantallaPeticiones from "./PantallaPeticiones";
 import { bulk_aprobarPeticiones, bulk_eliminarPeticiones } from "../../services/peticiones.service";
 import ModalInvitar from "./ModalInvitar";
+import Redirigir from "../layout/Redirigir";
 
 export default function Admin() {
     const { user, rolActual, empresaActivaId, empresas, cargando: cargandoAuth } = useAuth();
@@ -18,17 +19,15 @@ export default function Admin() {
     if (cargandoAuth) return <PantallaCarga />;
 
     if (!user || rolActual !== "admin") {
-        alert("No tienes permiso para ver esta página.");
-        return <Navigate to="/" replace />;
+        return <Redirigir to="/" mensaje="No tenés permiso para ver esta página." />;
     }
 
     if (cargandoUsuarios) return <PantallaCarga />;
 
     const nombreEmpresa = empresas.find((e) => e.id === empresaActivaId)?.nombre || "";
 
-    const handleEliminar = (u) => {
-        if (window.confirm(`¿Eliminar a ${u.nombre}?`)) eliminarUsuario(u.id);
-    };
+    // La confirmación la hace eliminarUsuario (useUsuarios), una sola vez
+    const handleEliminar = (u) => eliminarUsuario(u.id, u.nombre);
 
     return (
         <div className="Pantalla-admin-principal">

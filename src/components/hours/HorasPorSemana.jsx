@@ -1,7 +1,7 @@
 import HeaderRegistro from "./HeaderRegistro";
 import PanelJornadas from "./PanelJornadas";
 
-export default function HorasPorSemana({ semanas, rolActual, abrirForm, eliminarJornada }) {
+export default function HorasPorSemana({ semanas, rolActual, abrirForm, eliminarJornada, eliminarJornadas }) {
     const esAdmin = rolActual === "admin";
     const lista = [semanas.semana1, semanas.semana2, semanas.semana3, semanas.semana4];
 
@@ -11,7 +11,8 @@ export default function HorasPorSemana({ semanas, rolActual, abrirForm, eliminar
             <div className="grid-paneles">
                 {lista.map((s, idx) => (
                     <PanelJornadas key={idx} titulo={`Semana ${idx + 1}`} subtitulo={`Días ${s.dias}`}
-                        total={s.total} horas={s.horas} esAdmin={esAdmin} eliminarJornada={eliminarJornada} />
+                        total={s.total} horas={s.horas} esAdmin={esAdmin}
+                        eliminarJornada={eliminarJornada} eliminarJornadas={eliminarJornadas} />
                 ))}
             </div>
         </div>

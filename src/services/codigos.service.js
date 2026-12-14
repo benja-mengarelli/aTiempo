@@ -1,21 +1,20 @@
-import { db } from '../services/firebase';
-import {
-    doc,
-    getDoc,
-    setDoc,
-    runTransaction,
-    serverTimestamp,
-} from 'firebase/firestore';
+import { db, functions } from '../services/firebase';
+import { doc, getDoc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+
+// Vencimiento de los códigos (el canje los rechaza después de esto)
+const DIAS_VENCE_UNIRSE = 7;
+const DIAS_VENCE_CREAR = 30;
+const venceEn = (dias) => Timestamp.fromMillis(Date.now() + dias * 24 * 60 * 60 * 1000);
 
 // Sin O/0 ni I/1 (se confunden al leerlos/tipearlos)
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+// crypto en vez de Math.random (Math.random no es impredecible).
+// 32 caracteres = 5 bits exactos por byte, sin sesgo.
 function generarCodigoCorto(longitud = 6) {
-    let resultado = '';
-    for (let i = 0; i < longitud; i++) {
-        resultado += CHARS[Math.floor(Math.random() * CHARS.length)];
-    }
-    return resultado;
+    const bytes = crypto.getRandomValues(new Uint8Array(longitud));
+    return Array.from(bytes, (b) => CHARS[b % CHARS.length]).join('');
 }
 
 async function codigoUnico(collectionPath) {
@@ -68,6 +67,7 @@ export async function generarCodigoCrearEmpresa(nombreEmpresa, superAdminUid) {
         empresaCreada: null,
         creadoPor: superAdminUid,
         fechaCreacion: serverTimestamp(),
+        expira: venceEn(DIAS_VENCE_CREAR),
     });
 
     return codigo;
@@ -88,117 +88,37 @@ export async function generarCodigoUnirse(empresaId, nombreEmpresa, adminUid) {
         fechaUso: null,
         creadoPor: adminUid,
         fechaCreacion: serverTimestamp(),
+        expira: venceEn(DIAS_VENCE_UNIRSE),
     });
 
     return `${empresaId}-${codigo}`;
 }
 
 // ============================================================
-// CANJE (lo usa cualquier usuario autenticado, desde PantallaEmpresas)
+// CANJE -> Cloud Function canjearCodigo (functions/index.js)
 // ============================================================
+// Valida email verificado, código existente/sin usar/no vencido, límite de
+// intentos, y da el alta con el rol que corresponde. El cliente ya no
+// escribe nada: las reglas no permiten auto-altas.
 
-async function canjearCrearEmpresa(codigo, user, nombre) {
-    const codigoRef = doc(db, 'codigosInvitacion', codigo);
-
-    return runTransaction(db, async (tx) => {
-        const codigoSnap = await tx.get(codigoRef);
-        if (!codigoSnap.exists()) throw new Error('Código inválido.');
-        const datos = codigoSnap.data();
-        if (datos.usado) throw new Error('Este código ya fue usado.');
-
-        const empresaId = datos.empresaId;
-        const empresaRef = doc(db, 'empresas', empresaId);
-        const miembroRef = doc(db, 'empresas', empresaId, 'miembros', user.uid);
-        const indiceRef = doc(db, 'users', user.uid, 'empresas', empresaId);
-
-        tx.set(empresaRef, {
-            nombre: datos.nombreEmpresa,
-            creadoPor: user.uid,
-            fechaCreacion: serverTimestamp(),
-            codigoUsado: codigo,
-        });
-
-        tx.set(miembroRef, {
-            nombre,
-            rol: 'admin',
-            activo: true,
-            fechaIngreso: serverTimestamp(),
-            codigoUsado: codigo,
-        });
-
-        tx.set(indiceRef, {
-            rol: 'admin',
-            nombre: datos.nombreEmpresa,
-            activo: true,
-            fechaIngreso: serverTimestamp(),
-            codigoUsado: codigo,
-        });
-
-        tx.update(codigoRef, {
-            usado: true,
-            usadoPor: user.uid,
-            fechaUso: serverTimestamp(),
-            empresaCreada: empresaId,
-        });
-
-        return empresaId;
-    });
-}
-
-async function canjearUnirse(empresaId, codigo, user, nombre) {
-    const codigoRef = doc(db, 'empresas', empresaId, 'codigosInvitacion', codigo);
-
-    return runTransaction(db, async (tx) => {
-        const codigoSnap = await tx.get(codigoRef);
-        if (!codigoSnap.exists()) throw new Error('Código inválido.');
-        const datos = codigoSnap.data();
-        if (datos.usado) throw new Error('Este código ya fue usado.');
-
-        const miembroRef = doc(db, 'empresas', empresaId, 'miembros', user.uid);
-        const indiceRef = doc(db, 'users', user.uid, 'empresas', empresaId);
-
-        tx.set(miembroRef, {
-            nombre,
-            rol: datos.rolAsignado || 'usuario',
-            activo: true,
-            fechaIngreso: serverTimestamp(),
-            codigoUsado: codigo,
-        });
-
-        tx.set(indiceRef, {
-            rol: datos.rolAsignado || 'usuario',
-            nombre: datos.nombreEmpresa,
-            activo: true,
-            fechaIngreso: serverTimestamp(),
-            codigoUsado: codigo,
-        });
-
-        tx.update(codigoRef, {
-            usado: true,
-            usadoPor: user.uid,
-            fechaUso: serverTimestamp(),
-        });
-
-        return empresaId;
-    });
-}
+const canjearCallable = httpsCallable(functions, 'canjearCodigo');
 
 /**
- * Punto de entrada único desde el form de "ingresar código". Detecta el
- * tipo por la forma del texto: si tiene un "-", es compuesto (unirse a
- * una empresa existente); si no, es un código pelado (crear empresa).
+ * Punto de entrada único desde el form de "ingresar código".
  * Devuelve el empresaId resultante, para poder redirigir ahí.
  */
-export async function canjearCodigo(codigoInput, user, nombre) {
-    const texto = codigoInput.trim();
-    if (!texto) throw new Error('Ingresá un código.');
+export async function canjearCodigo(codigoInput) {
+    const codigo = codigoInput.trim();
+    if (!codigo) throw new Error('Ingresá un código.');
 
-    const separador = texto.lastIndexOf('-');
-    if (separador > 0) {
-        const empresaId = texto.slice(0, separador);
-        const codigo = texto.slice(separador + 1).toUpperCase();
-        return canjearUnirse(empresaId, codigo, user, nombre);
+    try {
+        const { data } = await canjearCallable({ codigo });
+        return data.empresaId;
+    } catch (e) {
+        // Los errores de la function traen el mensaje para el usuario
+        // (salvo "internal", que ya es genérico)
+        throw new Error(e.message || 'No se pudo canjear el código.');
     }
-
-    return canjearCrearEmpresa(texto.toUpperCase(), user, nombre);
 }
+
+export const codigoVencido = (c) => !c.usado && c.expira?.toMillis() < Date.now();

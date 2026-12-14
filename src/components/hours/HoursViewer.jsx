@@ -1,4 +1,3 @@
-import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import useJornadasViewer from '../../hooks/useJornadasViewer';
 import HorasPorMes from './HorasPorMes';
@@ -22,10 +21,8 @@ export default function HoursViewer({ userId, initialMonth, initialView }) {
         tipoVisualizacion,
         setTipoVisualizacion,
         mostrarForm,
-        setMostrarForm,
         loading,
         error,
-        datos,
         rolActual,
         filtradas,
         agrupadas,
@@ -33,6 +30,7 @@ export default function HoursViewer({ userId, initialMonth, initialView }) {
         total,
         guardarJornada,
         eliminarJornada,
+        eliminarJornadas,
         abrirForm,
         cerrarForm
     } = useJornadasViewer({ userId, initialMonth, initialView });
@@ -50,6 +48,8 @@ export default function HoursViewer({ userId, initialMonth, initialView }) {
     }
 
     const indiceVista = VISTAS.findIndex((v) => v.id === tipoVisualizacion);
+    // La selección vive dentro de cada caja (tabla del mes, quincena, semana)
+    const propsVista = { rolActual, abrirForm, eliminarJornada, eliminarJornadas };
 
     return (
         <div className="mis-horas">
@@ -75,19 +75,17 @@ export default function HoursViewer({ userId, initialMonth, initialView }) {
                 </div>
             </div>
 
-            {/* key: re-monta y dispara el fade al cambiar de vista */}
-            <div className="vista-horas" key={tipoVisualizacion}>
+            {/* key: re-monta al cambiar de vista o de mes -> dispara el fade y
+                reinicia las selecciones de cada caja */}
+            <div className="vista-horas" key={`${tipoVisualizacion}-${mes}`}>
                 {tipoVisualizacion === "mes" && (
-                    <HorasPorMes filtradas={filtradas} total={total} rolActual={rolActual}
-                        abrirForm={abrirForm} eliminarJornada={eliminarJornada} />
+                    <HorasPorMes filtradas={filtradas} total={total} {...propsVista} />
                 )}
                 {tipoVisualizacion === "15dias" && (
-                    <HorasPor15Dias agrupadas={agrupadas} rolActual={rolActual}
-                        abrirForm={abrirForm} eliminarJornada={eliminarJornada} />
+                    <HorasPor15Dias agrupadas={agrupadas} {...propsVista} />
                 )}
                 {tipoVisualizacion === "semanas" && (
-                    <HorasPorSemana semanas={semanas} rolActual={rolActual}
-                        abrirForm={abrirForm} eliminarJornada={eliminarJornada} />
+                    <HorasPorSemana semanas={semanas} {...propsVista} />
                 )}
             </div>
 

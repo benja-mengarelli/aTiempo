@@ -1,7 +1,10 @@
 import { useState } from "react"
-import { contabilizarHoras } from "../../helpers/time.helpers";
+import { calcularDuracion, cruzaMedianoche, formatearHorasDecimal } from "../../helpers/time.helpers";
+import { datosDeFecha, fechaLocal, calcularExpiracion } from "../../helpers/jornada.helpers";
 import { Timestamp } from "firebase/firestore";
 import { useAuth } from "../../context/AuthContext";
+import { useJornadaActiva } from "../../context/jornadaContext";
+import Modal from "../layout/Modal";
 
 // tipo "agregar": el usuario propone una jornada que falta cargar.
 // guardar({ fecha, payload, mensaje }) - el padre arma la petición.
@@ -13,18 +16,9 @@ const FormSolicitarJornada = ({ cerrar, guardar }) => {
     const [error, setError] = useState("");
     const [cargando, setCargando] = useState(false);
     const { user } = useAuth();
+    const { configuracion } = useJornadaActiva();
 
-    const calcularDuracion = () => {
-        const parseTime = (t) => {
-            if (!t) return 0;
-            const [h = 0, m = 0, s = 0] = t.split(":").map(Number);
-            return h * 3600 + m * 60 + s;
-        };
-        let inicial = parseTime(inicio);
-        let final = parseTime(fin);
-        if (final <= inicial) final += 24 * 3600;
-        return contabilizarHoras(final - inicial);
-    };
+    const duracionPreview = inicio && fin ? calcularDuracion(inicio, fin, configuracion) : null;
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -39,30 +33,25 @@ const FormSolicitarJornada = ({ cerrar, guardar }) => {
             return;
         }
 
-        const duracion = calcularDuracion();
-        const expiracion = new Date(fecha);
-        expiracion.setMonth(expiracion.getMonth() + 6);
-        expiracion.setDate(1);
-
         // Mismo shape que espera agregarJornada - así al aprobar, el admin
         // lo pasa directo sin transformar nada.
         const payload = {
             fecha,
             uid: user.uid,
-            diaSemana: new Date(fecha).toLocaleDateString("es-AR", { weekday: "long", timeZone: "America/Argentina/Cordoba" }),
-            numeroDia: new Date(fecha).getDate(),
-            numeroDiaSemana: new Date(fecha).getDay(),
+            ...datosDeFecha(fecha),
             activo: false,
-            expiracion: Timestamp.fromDate(expiracion),
+            expiracion: Timestamp.fromDate(calcularExpiracion(fechaLocal(fecha))),
             inicio,
             fin,
-            duracion,
+            duracion: calcularDuracion(inicio, fin, configuracion),
             mensaje: "jornada agregada",
         };
 
         setCargando(true);
         try {
-            await guardar({ fecha, payload, mensaje });
+            // false = el usuario no quiso reemplazar una pendiente: el form queda abierto
+            const enviada = await guardar({ fecha, payload, mensaje });
+            if (enviada === false) return;
             cerrar();
         } catch (err) {
             console.error("Error al enviar la solicitud", err);
@@ -73,37 +62,54 @@ const FormSolicitarJornada = ({ cerrar, guardar }) => {
     };
 
     return (
-        <div className="form-user-jornada solicitar-jornada">
-            <form onSubmit={handleSubmit} className="form-peticion">
-                <h3>Solicitar jornada</h3>
-                <label>
-                    Fecha
-                    <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
+        <Modal titulo="Solicitar jornada" cerrar={() => { if (!cargando) cerrar(); }}>
+            <form onSubmit={handleSubmit} className="form-modal">
+                <p className="texto-suave">Para cargar una jornada que no fichaste. La aprueba un administrador.</p>
+
+                <label className="campo">
+                    <span>Fecha</span>
+                    <input className="input" type="date" value={fecha} required
+                        onChange={(e) => setFecha(e.target.value)} />
                 </label>
-                <label>
-                    Inicio
-                    <input type="time" value={inicio} onChange={(e) => setInicio(e.target.value)} required />
-                </label>
-                <label>
-                    Fin
-                    <input type="time" value={fin} onChange={(e) => setFin(e.target.value)} required />
-                </label>
-                <label>
-                    Motivo
-                    <textarea
-                        value={mensaje}
+
+                <div className="campos-fila">
+                    <label className="campo">
+                        <span>Inicio</span>
+                        <input className="input" type="time" value={inicio} required
+                            onChange={(e) => setInicio(e.target.value)} />
+                    </label>
+                    <label className="campo">
+                        <span>Fin</span>
+                        <input className="input" type="time" value={fin} required
+                            onChange={(e) => setFin(e.target.value)} />
+                    </label>
+                </div>
+
+                {duracionPreview != null && (
+                    <div className="duracion-preview">
+                        <span>Duración</span>
+                        <strong>{formatearHorasDecimal(duracionPreview)}</strong>
+                        {cruzaMedianoche(inicio, fin) && <small>Termina al día siguiente</small>}
+                    </div>
+                )}
+
+                <label className="campo">
+                    <span>Motivo</span>
+                    <textarea className="input" rows={3} value={mensaje} required
                         onChange={(e) => setMensaje(e.target.value)}
-                        placeholder="¿Por qué falta esta jornada? (ej: me olvidé de marcar)"
-                        required
-                    />
+                        placeholder="¿Por qué falta esta jornada? (ej: me olvidé de marcar)" />
                 </label>
+
                 {error && <p className="error">{error}</p>}
-                <div className="acciones-form">
-                    <button type="button" onClick={cerrar} disabled={cargando}>Cancelar</button>
-                    <button type="submit" disabled={cargando}>{cargando ? "Enviando..." : "Enviar solicitud"}</button>
+
+                <div className="acciones-modal">
+                    <button type="button" className="btn btn-glass" onClick={cerrar} disabled={cargando}>Cancelar</button>
+                    <button type="submit" className="btn btn-primario" disabled={cargando}>
+                        {cargando ? "Enviando..." : "Enviar solicitud"}
+                    </button>
                 </div>
             </form>
-        </div>
+        </Modal>
     );
 };
 

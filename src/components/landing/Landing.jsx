@@ -12,8 +12,11 @@ export default function Landing() {
 
     if (cargando) return <PantallaCarga />;
 
-    if (user && datos?.rol == "superAdmin") return <Navigate to="/superUser" replace />;
-    if (user && datos?.rol == "admin" || datos?.rol == "usuario") return <Navigate to="/empresas" replace />;
+    // superAdmin es el único rol global (se marca a mano en users/{uid}).
+    // admin/usuario son por empresa (users/{uid}/empresas/{id}), así que
+    // cualquier otro logueado va a elegir empresa.
+    if (user && datos?.rol === "superAdmin") return <Navigate to="/superUser" replace />;
+    if (user) return <Navigate to="/empresas" replace />;
 
     //! LANDING VA A RENDERIZAR COMPONENTES Y EL BOTON UNICAMENTE
     return (

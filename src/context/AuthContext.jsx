@@ -1,7 +1,22 @@
 import { createContext, useState, useEffect, useContext } from "react";
-import { onAuthStateChanged, signOut } from "firebase/auth";
-import { doc, getDoc, updateDoc, collection, getDocs } from "firebase/firestore";
+import { onAuthStateChanged, signOut, sendEmailVerification } from "firebase/auth";
+import { doc, getDoc, setDoc, collection, getDocs } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
+import { borrarCacheJornadas } from "../services/jornadasCache";
+import { urlVuelta } from "../services/auth.service";
+
+// Crea users/{uid} la primera vez que el usuario aparece con el email ya
+// verificado (las reglas no lo permiten antes). El nombre viene del
+// registro, guardado mientras tanto en el perfil de Auth (displayName).
+async function crearPerfil(usuario) {
+    await usuario.getIdToken(true); // token nuevo: trae email_verified = true
+    const datos = {
+        nombre: (usuario.displayName || "").trim().slice(0, 8) || "Usuario",
+        activo: true,
+    };
+    await setDoc(doc(db, "users", usuario.uid), datos);
+    return datos;
+}
 
 const AuthContext = createContext();
 
@@ -11,7 +26,13 @@ export const AuthProvider = ({ children }) => {
     // Cada item: { id, rol, nombre, activo, ... } -- viene de users/{uid}/empresas
     const [empresas, setEmpresas] = useState([]);
     const [empresaActivaId, setEmpresaActivaId] = useState(null);
+    // Última empresa visitada: sobrevive a salirDeEmpresa para que la navbar
+    // siga mostrando inicio/config/horas en rutas fuera de la empresa (/perfil).
+    const [ultimaEmpresaId, setUltimaEmpresaId] = useState(null);
     const [cargando, setCargando] = useState(true);
+    // Copia en estado de user.emailVerified: el objeto user de Firebase se
+    // muta en el lugar al hacer reload(), y React no se entera.
+    const [emailVerificado, setEmailVerificado] = useState(false);
 
     useEffect(() => {
         const unsub = onAuthStateChanged(auth, async (user) => {
@@ -20,6 +41,11 @@ export const AuthProvider = ({ children }) => {
                     setUser(user);
                     setCargando(true);
 
+                    // El estado guardado puede ser viejo (verificó desde el
+                    // mail en otra pestaña): se pregunta de nuevo al servidor.
+                    if (!user.emailVerified) await user.reload().catch(() => {});
+                    setEmailVerificado(user.emailVerified);
+
                     //Lecturas en paralelo para establecer el user y su/s empresa/s
                     const [docSnap, empresasSnap] = await Promise.all([
                         getDoc(doc(db, "users", user.uid)),
@@ -27,7 +53,14 @@ export const AuthProvider = ({ children }) => {
                     ]);
 
                     // Datos del usuario (nombre, uid, etc)
-                    setDatos(docSnap.exists() ? docSnap.data() : null);
+                    let datosUsuario = docSnap.exists() ? docSnap.data() : null;
+                    if (!datosUsuario && user.emailVerified) {
+                        datosUsuario = await crearPerfil(user).catch((e) => {
+                            console.error("No se pudo crear el perfil", e);
+                            return null;
+                        });
+                    }
+                    setDatos(datosUsuario);
 
                     // A qué empresas pertenece
                     const listaEmpresas = empresasSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -51,6 +84,7 @@ export const AuthProvider = ({ children }) => {
                     setDatos(null);
                     setEmpresas([]);
                     setEmpresaActivaId(null);
+                    setUltimaEmpresaId(null);
                 }
             } catch (e) {
                 console.error("Error al cargar usuario:", e);
@@ -58,6 +92,7 @@ export const AuthProvider = ({ children }) => {
                 setDatos(null);
                 setEmpresas([]);
                 setEmpresaActivaId(null);
+                setUltimaEmpresaId(null);
             } finally {
                 setCargando(false);
             }
@@ -71,6 +106,7 @@ export const AuthProvider = ({ children }) => {
     const cambiarEmpresaActiva = (empresaId) => {
         if (!empresas.some((e) => e.id === empresaId)) return; // solo empresas a las que pertenece
         setEmpresaActivaId(empresaId);
+        setUltimaEmpresaId(empresaId);
     };
 
     const salirDeEmpresa = () => setEmpresaActivaId(null);
@@ -85,8 +121,39 @@ export const AuthProvider = ({ children }) => {
         return lista;
     };
 
+    // Después de editar el perfil (nombre, nombre de empresa): vuelve a leer
+    // users/{uid} y su índice de empresas.
+    const refrescarUsuario = async () => {
+        if (!user) return;
+        const docSnap = await getDoc(doc(db, "users", user.uid));
+        setDatos(docSnap.exists() ? docSnap.data() : null);
+        await refrescarEmpresas();
+    };
+
+    // "Ya verifiqué": recarga el usuario y fuerza un token nuevo, que es el
+    // que lleva email_verified hacia la Cloud Function.
+    const refrescarVerificacion = async () => {
+        const actual = auth.currentUser;
+        if (!actual) return false;
+        await actual.reload();
+        if (actual.emailVerified) {
+            await actual.getIdToken(true);
+            // Cuenta nueva: recién ahora se puede crear su users/{uid}
+            if (!datos) setDatos(await crearPerfil(actual));
+        }
+        setEmailVerificado(actual.emailVerified);
+        return actual.emailVerified;
+    };
+
+    const reenviarVerificacion = () =>
+        sendEmailVerification(auth.currentUser, { url: urlVuelta() });
+
     const empresaActiva = empresas.find((e) => e.id === empresaActivaId) || null;
     const rolActual = empresaActiva?.rol || null;
+
+    // Para navegar: la empresa actual o, si está afuera, la última visitada
+    const empresaNavegacionId = empresaActivaId ?? ultimaEmpresaId;
+    const rolNavegacion = empresas.find((e) => e.id === empresaNavegacionId)?.rol || null;
 
     const logout = async () => {
         // Reseteamos el estado ANTES de invalidar la sesión
@@ -94,6 +161,9 @@ export const AuthProvider = ({ children }) => {
         setDatos(null);
         setEmpresas([]);
         setEmpresaActivaId(null);
+        setUltimaEmpresaId(null);
+        setEmailVerificado(false);
+        await borrarCacheJornadas(); // dispositivo compartido: no dejar horas ajenas guardadas
         await signOut(auth);
     };
 
@@ -106,11 +176,17 @@ export const AuthProvider = ({ children }) => {
                 empresaActivaId,
                 empresaActiva,
                 rolActual,
+                empresaNavegacionId,
+                rolNavegacion,
                 cambiarEmpresaActiva,
                 cargando,
                 logout,
                 salirDeEmpresa,
                 refrescarEmpresas,
+                refrescarUsuario,
+                emailVerificado,
+                refrescarVerificacion,
+                reenviarVerificacion,
             }}
         >
             {children}

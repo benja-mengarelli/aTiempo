@@ -1,0 +1,221 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===================================================================
+    // Cambios respecto de la versión anterior marcados con  // CAMBIO
+    // Probar en el emulador o en el Rules Playground antes de publicar.
+    // ===================================================================
+
+    // ================= HELPERS GENERALES =================
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    // La verificación de email la exige la Cloud Function al canjear: sin
+    // canje no hay empresa, y sin empresa no se puede leer ni escribir nada.
+
+    function superAdmin() {
+      return isAuth() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.rol == "superAdmin";
+    }
+
+    // Rol GLOBAL "legacy": solo para la estructura VIEJA (users/{uid}/jornadas).
+    function isAdminLegacy() {
+      return isAuth() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.rol == "admin";
+    }
+
+    // ================= HELPERS ESTRUCTURA NUEVA (empresas) =================
+    function esMiembro(empresaId) {
+      return isAuth() &&
+        exists(/databases/$(database)/documents/empresas/$(empresaId)/miembros/$(request.auth.uid));
+    }
+
+    function rolEnEmpresa(empresaId) {
+      return get(/databases/$(database)/documents/empresas/$(empresaId)/miembros/$(request.auth.uid)).data.rol;
+    }
+
+    function esAdminEmpresa(empresaId) {
+      return esMiembro(empresaId) && rolEnEmpresa(empresaId) == "admin";
+    }
+
+    // CANJE: lo hace la Cloud Function canjearCodigo (Admin SDK, no pasa
+    // por estas reglas). Ningún usuario puede darse de alta solo en una
+    // empresa: miembros/índice/empresa los crea la función, un admin o superAdmin.
+
+    // Nombre visible: 1 a 8 caracteres (mismo límite que el form)
+    function nombreValido(datos) {
+      return datos.nombre is string && datos.nombre.size() >= 1 && datos.nombre.size() <= 8;
+    }
+
+    // Toda escritura de una jornada tiene que marcar actualizadoEn con la
+    // hora del servidor: el caché del cliente sincroniza por ese campo.
+    function marcaOk() {
+      return request.resource.data.actualizadoEn == request.time;
+    }
+
+    // ==========================================================
+    // CODIGOS DE INVITACION RAIZ -> crean EMPRESAS (solo superAdmin los emite)
+    // ==========================================================
+    // CAMBIO: solo superAdmin (antes cualquier logueado podía leer un
+    // código por id, que es lo que permitía probar códigos a mano).
+    match /codigosInvitacion/{codigoId} {
+      allow read, create, update, delete: if superAdmin();
+    }
+
+    // ==========================================================
+    // EMPRESAS
+    // ==========================================================
+    match /empresas/{empresaId} {
+      allow read: if esMiembro(empresaId) || superAdmin();
+
+      // CAMBIO: la crea la Cloud Function al canjear (o superAdmin)
+      allow create: if superAdmin();
+
+      allow update: if esAdminEmpresa(empresaId) || superAdmin();
+      allow delete: if superAdmin();
+
+      // --- PETICIONES ---
+      // CAMBIO: admin de ESTA empresa (antes isAdminLegacy: un admin nuevo,
+      // creado por código, no podía ver ni resolver peticiones; y un admin
+      // legacy podía tocar las de CUALQUIER empresa).
+      match /peticiones/{peticionId} {
+        allow read: if isAuth() &&
+          (resource.data.uid == request.auth.uid || esAdminEmpresa(empresaId) || superAdmin());
+
+        // CAMBIO: tiene que ser miembro de la empresa
+        allow create: if (esMiembro(empresaId) && request.resource.data.uid == request.auth.uid)
+          || esAdminEmpresa(empresaId) || superAdmin();
+
+        // CAMBIO: el usuario puede REEMPLAZAR su propia petición pendiente
+        // (crearPeticion hace setDoc sobre el mismo id: si ya existe, es un update)
+        allow update: if (esMiembro(empresaId)
+            && resource.data.uid == request.auth.uid
+            && request.resource.data.uid == request.auth.uid)
+          || esAdminEmpresa(empresaId) || superAdmin();
+
+        allow delete: if esAdminEmpresa(empresaId) || superAdmin();
+      }
+
+      // -------- MIEMBROS --------
+      match /miembros/{uid} {
+        allow read: if isAuth() &&
+          (request.auth.uid == uid || esAdminEmpresa(empresaId) || superAdmin());
+
+        // CAMBIO: el alta por código la hace la Cloud Function
+        allow create: if esAdminEmpresa(empresaId) || superAdmin();
+
+        // CAMBIO: el propio miembro puede cambiar SOLO su nombre (Perfil)
+        allow update: if isAuth() && (
+          esAdminEmpresa(empresaId) || superAdmin() ||
+          (request.auth.uid == uid &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nombre"]) &&
+           nombreValido(request.resource.data))
+        );
+        allow delete: if isAuth() && (esAdminEmpresa(empresaId) || superAdmin());
+      }
+
+      // -------- CODIGOS DE INVITACION propios de la empresa --------
+      match /codigosInvitacion/{codigoId} {
+        // CAMBIO: solo admins (el canje lo valida la Cloud Function)
+        allow read, create, update, delete: if esAdminEmpresa(empresaId) || superAdmin();
+      }
+
+      // -------- JORNADAS --------
+      match /jornadas/{jornadaId} {
+        allow read: if isAuth() &&
+          (resource.data.uid == request.auth.uid || esAdminEmpresa(empresaId) || superAdmin());
+
+        // CAMBIO: el usuario solo puede CREAR un fichaje nuevo (activo, sin
+        // duración). Antes podía crear una jornada ya cerrada con cualquier
+        // fecha/duración, salteándose las peticiones.
+        allow create: if isAuth() && marcaOk() && (
+          esAdminEmpresa(empresaId) || superAdmin() ||
+          (esMiembro(empresaId)
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.activo == true
+            && request.resource.data.duracion == null)
+        );
+
+        // CAMBIO: el usuario solo toca SU jornada mientras está ACTIVA y solo
+        // los campos del fichaje (pausar / reanudar / finalizar). Una vez
+        // finalizada, cualquier cambio va por petición.
+        // (Antes podía reescribir cualquier campo de cualquier jornada suya.)
+        allow update: if isAuth() && marcaOk() && (
+          esAdminEmpresa(empresaId) || superAdmin() ||
+          (resource.data.uid == request.auth.uid
+            && resource.data.activo == true
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "tramos", "pausada", "fin", "duracion", "activo",
+              "mensaje", "flagsUbicacion", "contadorUbicacion", "actualizadoEn"
+            ]))
+        );
+
+        allow delete: if isAuth() && (esAdminEmpresa(empresaId) || superAdmin());
+      }
+
+      // -------- LÁPIDAS de jornadas borradas (las escribe la Cloud Function) --------
+      match /eliminadas/{jornadaId} {
+        allow read: if (esMiembro(empresaId) && resource.data.uid == request.auth.uid)
+          || esAdminEmpresa(empresaId) || superAdmin();
+        allow write: if false;
+      }
+    }
+
+    // superAdmin: métricas cruzando TODAS las empresas (collection group)
+    match /{path=**}/jornadas/{jornadaId} {
+      allow read: if superAdmin();
+    }
+
+    // ==========================================================
+    // USERS + JORNADAS VIEJAS
+    // ==========================================================
+    match /users/{userId} {
+      allow read: if isAuth() &&
+                  (request.auth.uid == userId || isAdminLegacy() || superAdmin());
+
+      // CAMBIO: el doc propio se crea recién con el email VERIFICADO
+      // (las cuentas de bots sin verificar no dejan nada en Firestore) y
+      // solo con { nombre, activo: true }: nada de `rol` ni campos extra.
+      allow create: if isAuth() && (
+        (request.auth.uid == userId
+          && request.auth.token.email_verified == true
+          && request.resource.data.keys().hasOnly(["nombre", "activo"])
+          && nombreValido(request.resource.data)
+          && request.resource.data.activo == true)
+        || superAdmin()
+      );
+
+      // CAMBIO: el propio usuario solo puede cambiar su nombre (Perfil)
+      allow update: if isAuth() &&
+        (
+          (request.auth.uid == userId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nombre"])
+            && nombreValido(request.resource.data))
+          || isAdminLegacy()
+          || superAdmin()
+        );
+      allow delete: if false;
+
+      // -------- EMPRESAS A LAS QUE PERTENECE (índice propio) --------
+      match /empresas/{empresaId} {
+        allow read: if isAuth() && (request.auth.uid == userId || superAdmin());
+
+        // CAMBIO: el alta por código la hace la Cloud Function
+        allow create: if esAdminEmpresa(empresaId) || superAdmin();
+
+        allow update: if isAuth() && (esAdminEmpresa(empresaId) || superAdmin());
+        allow delete: if isAuth() && (esAdminEmpresa(empresaId) || superAdmin());
+      }
+
+      match /jornadas/{jornadaId} {
+        allow read: if isAuth() && (request.auth.uid == userId || isAdminLegacy() || superAdmin());
+        allow create: if isAuth() && (request.auth.uid == userId || isAdminLegacy() || superAdmin());
+        allow update: if isAuth() && (request.auth.uid == userId || isAdminLegacy() || superAdmin());
+        allow delete: if isAuth() && (isAdminLegacy() || superAdmin());
+      }
+    }
+  }
+}

@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { login, register } from "../../services/auth.service";
+import { login, register, restablecerPassword } from "../../services/auth.service";
+import { useDialogo } from "../../context/DialogoContext";
 import { useNavigate } from "react-router-dom";
+import InputPassword from "../layout/InputPassword";
 
 
 
@@ -11,38 +13,56 @@ export default function LoginPopUp() {
     const [email, setEmail] = useState("");
     const [pass, setPass] = useState("");
     const [error, setError] = useState(null);
-    const [imagen, setImagen] = useState("/img/usuario.png")
+    const [enviandoReset, setEnviandoReset] = useState(false);
+    const { alerta } = useDialogo();
 
     const redirectToLanding = () => {
         navigate("/");
     }
-
-    const options = [
-    { id: "b", src: "/img/usuario.png", label: "Opción B" },
-    { id: "a", src: "/img/adm-v2.png", label: "Opción A" },
-    { id: "c", src: "/img/usuario2.png", label: "Opción C" },
-    { id: "d", src: "/img/usuario3.png", label: "Opción D" },
-    { id: "e", src: "/img/usuario4.png", label: "Opción E" }
-];
 
     const hacerLogin = async () => {
         try {
             await login(email, pass);
             redirectToLanding();
         } catch (e) {
-            setError(e.message);
-            alert("Error al iniciar sesión: " + e.message);
+            // el error ya se muestra en el form (no hace falta un alert)
+            setError("Error al iniciar sesión: " + e.message);
         }
     };
 
     const hacerRegistro = async () => {
         try {
-            await register(nombre, email, pass, imagen);
+            await register(nombre.trim(), email, pass);
             redirectToLanding();
         } catch (e) {
-            setError(e.message);
-            alert("Error al registrar usuario: " + e.message);
+            setError("Error al registrar usuario: " + e.message);
         }
+    };
+
+    const olvideMiPassword = async () => {
+        const mail = email.trim();
+        if (!mail) {
+            setError("Escribí tu mail arriba y volvé a tocar \"¿Olvidaste tu contraseña?\".");
+            return;
+        }
+        setError(null);
+        setEnviandoReset(true);
+        try {
+            await restablecerPassword(mail);
+        } catch (e) {
+            if (e.code === "auth/invalid-email") {
+                setError("Ese mail no es válido.");
+                return;
+            }
+            // Otros errores no se muestran: no hay que revelar si el mail existe
+            console.error("Error al pedir el reseteo", e);
+        } finally {
+            setEnviandoReset(false);
+        }
+        alerta(
+            `Si ${mail} tiene una cuenta, te llega un mail con un link para elegir una contraseña nueva. Revisá también spam.`,
+            { titulo: "Revisá tu mail" }
+        );
     };
 
     const handleSubmit = (e) => {
@@ -77,35 +97,25 @@ export default function LoginPopUp() {
                         required
                     />
 
-                    <input
-                        type="password"
+                    <InputPassword
                         placeholder="Contraseña"
                         value={pass}
                         onChange={(e) => setPass(e.target.value)}
+                        autoComplete={modoRegistro ? "new-password" : "current-password"}
                         required minLength={6} maxLength={12}
                     />
-                    {modoRegistro && (
-                        <div className="imagen-login">
-                        {options.map((opt) => (
-                            <button
-                                key={opt.id}
-                                type="button"
-                                className={imagen === opt.src ? "seleccionada" : "none"}
-                                onClick={() => setImagen(opt.src)}
-                            >
-                                <img src={opt.src} alt={opt.label} style={{width: "50px", height: "50px"}} />
-                            </button>
-                        ))}
-                    </div>
-                    )}
-                    
-
                     {error && <p className="error">{error}</p>}
 
                     <button type="submit" className="btn-login">
                         {modoRegistro ? "Crear cuenta" : "Entrar"}
                     </button>
                 </form>
+
+                {!modoRegistro && (
+                    <button type="button" className="link link-boton" onClick={olvideMiPassword} disabled={enviandoReset}>
+                        {enviandoReset ? "Enviando..." : "¿Olvidaste tu contraseña?"}
+                    </button>
+                )}
 
                 <p className="link" onClick={() => setModoRegistro(!modoRegistro)}>
                     {modoRegistro

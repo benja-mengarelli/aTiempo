@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import useJornadas from './useJornadas';
 import { useAuth } from '../context/AuthContext';
+import { useDialogo } from '../context/DialogoContext';
 import { getMesesDisponibles, horasFiltradas, agruparPor15Dias, agruparPorSemana } from '../helpers/jornada.helpers';
-import { agregarJornada, eliminarJornada as eliminarJornadaService } from '../services/jornadas.service';
+import { agregarJornada, eliminarJornadas as eliminarJornadasService } from '../services/jornadas.service';
 
 export default function useJornadasViewer({ userId, initialMonth, initialView }) {
 
     const { datos, rolActual, empresaActivaId } = useAuth();
+    const { confirmar, notificar } = useDialogo();
 
     const FECHA_INICIO = new Date('2026-01-01');
     const meses = getMesesDisponibles(FECHA_INICIO);
     const [mes, setMes] = useState(initialMonth || (meses[0] && meses[0].value) || '');
 
-    const { jornadas, loading, error } = useJornadas(empresaActivaId, userId);
+    const { jornadas, loading, error, olvidar } = useJornadas(empresaActivaId, userId);
 
     const [tipoVisualizacion, setTipoVisualizacion] = useState(initialView || 'mes');
     const [mostrarForm, setMostrarForm] = useState(false);
@@ -26,23 +28,39 @@ export default function useJornadasViewer({ userId, initialMonth, initialView })
             throw new Error("No tienes permiso para agregar jornadas");
         }
         await agregarJornada(empresaActivaId, { ...jornada, uid: userId });
-        console.log("Jornada agregada");
+        notificar("Jornada agregada", "ok");
     };
 
-    const eliminarJornada = async (jornadaId) => {
+    // Una o varias (selección). Devuelve true si se borraron.
+    const eliminarJornadas = async (jornadaIds) => {
         if (rolActual !== "admin") {
-            alert("No tienes permiso de eliminar");
-            return;
+            notificar("No tenés permiso para eliminar jornadas", "error");
+            return false;
         }
-        if (window.confirm("¿Eliminar esta jornada?")) {
-            try {
-                await eliminarJornadaService(empresaActivaId, jornadaId);
-                console.log("Jornada eliminada");
-            } catch (e) {
-                console.error("Error al eliminar jornada", e);
-            }
+        if (!jornadaIds.length) return false;
+
+        const varias = jornadaIds.length > 1;
+        const ok = await confirmar(
+            varias
+                ? `¿Eliminar las ${jornadaIds.length} jornadas seleccionadas? No se puede deshacer.`
+                : "¿Eliminar esta jornada? No se puede deshacer.",
+            { titulo: varias ? "Eliminar jornadas" : "Eliminar jornada", textoConfirmar: "Eliminar", peligro: true }
+        );
+        if (!ok) return false;
+
+        try {
+            await eliminarJornadasService(empresaActivaId, jornadaIds);
+            olvidar(jornadaIds); // fuera de pantalla ya, sin esperar la lápida
+            notificar(varias ? `${jornadaIds.length} jornadas eliminadas` : "Jornada eliminada", "ok");
+            return true;
+        } catch (e) {
+            console.error("Error al eliminar jornadas", e);
+            notificar("No se pudieron eliminar las jornadas", "error");
+            return false;
         }
     };
+
+    const eliminarJornada = (jornadaId) => eliminarJornadas([jornadaId]);
     // Prepare props for each view
     const filtradas = horasFiltradas(jornadas, mes);
     const agrupadas = agruparPor15Dias(filtradas);
@@ -67,6 +85,7 @@ export default function useJornadasViewer({ userId, initialMonth, initialView })
         total,
         guardarJornada,
         eliminarJornada,
+        eliminarJornadas,
         abrirForm,
         cerrarForm
     };

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { collection, getDocs, deleteDoc } from "firebase/firestore";
+import { collection, getDocs } from "firebase/firestore";
 import { db } from "../services/firebase";
+import { eliminarJornada } from "../services/jornadas.service";
 import { getMesesDisponibles } from "../helpers/jornada.helpers";
 
 export function useDashboardAdmin(usuarios, empresaId) {
@@ -53,7 +54,8 @@ export function useDashboardAdmin(usuarios, empresaId) {
 
                 const vencidas = jornadas.filter(j => j.expiracion?.toMillis() < ahora);
 
-                await Promise.all(vencidas.map(j => deleteDoc(j.ref)));
+                // eliminarJornada también borra su petición pendiente, si la hay
+                await Promise.all(vencidas.map(j => eliminarJornada(empresaId, j.id)));
 
                 setJornadas(jornadas);
             }

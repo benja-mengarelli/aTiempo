@@ -1,79 +1,149 @@
 import { useEffect, useState } from "react";
 import { useJornadaActiva } from "../../context/jornadaContext";
 import { useAuth } from "../../context/AuthContext";
+import { useDialogo } from "../../context/DialogoContext";
+import Icono from "../layout/Icono";
 import PantallaCarga from "../layout/PantallaCarga";
 import FormSolicitarJornada from "./FormSolicitarJornada";
 import FormEditarJornada from "./FormEditarJornada";
 import FormEliminarJornada from "./FormEliminarJornada";
-import { crearPeticion } from "../../services/peticiones.service"
+import { crearPeticion, idPeticion } from "../../services/peticiones.service";
 import { usePeticionesUsuario } from "./UsePeticionesUser";
-import { useConfiguracionEmpresa } from "../../hooks/useConfiguracionEmpresa";
-import { obtenerTiempoActualEnSegundos } from "../../helpers/time.helpers";
+import { formatearCronometro } from "../../helpers/time.helpers";
+import { segundosTrabajados } from "../../helpers/jornada.helpers";
+
+const TEXTO_ENVIADA = {
+    agregar: "Solicitud de jornada enviada",
+    editar: "Pedido de edición enviado",
+    eliminar: "Pedido de eliminación enviado",
+};
 
 export default function User() {
     const {
         jornadaActiva,
+        yaFichoHoy,
+        cantidadHoy,
+        maxPorDia,
         cargando,
         procesando,
+        cargandoConfiguracion,
         iniciarJornada,
+        pausarJornada,
+        reanudarJornada,
         finalizarJornada,
     } = useJornadaActiva();
-    const { user, datos, empresaActivaId} = useAuth();
-    const { cargandoConfiguracion} = useConfiguracionEmpresa(empresaActivaId);
-
+    const { user, datos, empresaActivaId } = useAuth();
+    const { confirmar, notificar } = useDialogo();
 
     const [mostrarFormSolicitar, setMostrarFormSolicitar] = useState(false);
     const [mostrarFormEditar, setMostrarFormEditar] = useState(false);
     const [mostrarFormEliminar, setMostrarFormEliminar] = useState(false);
-    const [tiempo, setTiempo] = useState(0);
-    const { contarPorTipo } = usePeticionesUsuario(empresaActivaId, user?.uid);
+    const { peticiones, contarPorTipo } = usePeticionesUsuario(empresaActivaId, user?.uid);
 
-
-    const solicitarJornada = ({ fecha, payload, mensaje }) => {
-        crearPeticion(empresaActivaId, user.uid, datos.nombre, "agregar", { fecha, payload, mensaje });
+    // Si ya hay una petición pendiente sobre lo mismo (misma jornada, o
+    // mismo día para "agregar"), la nueva la reemplaza: avisamos antes.
+    // Usa las peticiones ya escuchadas en vivo, sin lecturas extra.
+    //
+    // Devuelve la promesa (el form hace `await guardar(...)` y si Firestore
+    // falla muestra el error), o false si el usuario cancela el reemplazo
+    // (el form queda abierto).
+    const enviarPeticion = async (tipo, datosPeticion) => {
+        const id = idPeticion(user.uid, tipo, datosPeticion);
+        const existente = peticiones.find((p) => p.id === id);
+        if (existente) {
+            const detalle = tipo === "agregar"
+                ? `Ya pedistE una el ${datosPeticion.fecha}.`
+                : `Ya tenés una petición para ${existente.tipo} esta jornada.`;
+            const reemplazar = await confirmar(`${detalle}\n¿Reemplazarla por esta nueva?`, {
+                titulo: "Petición pendiente",
+                textoConfirmar: "Reemplazar",
+            });
+            if (!reemplazar) return false;
+        }
+        await crearPeticion(empresaActivaId, user.uid, datos.nombre, tipo, datosPeticion);
+        notificar(TEXTO_ENVIADA[tipo], "ok");
+        return true;
     };
-    const editarJornada = ({ fecha, jornadaId, payload, mensaje }) => {
-        crearPeticion(empresaActivaId, user.uid, datos.nombre, "editar", { fecha, jornadaId, payload, mensaje });
-    };
-    const eliminarJornada = ({ fecha, jornadaId, mensaje }) => {
-        crearPeticion(empresaActivaId, user.uid, datos.nombre, "eliminar", { fecha, jornadaId, mensaje });
-    };
 
+    const solicitarJornada = ({ fecha, payload, mensaje }) =>
+        enviarPeticion("agregar", { fecha, payload, mensaje });
 
-    const inicioTs = jornadaActiva?.inicioTimestamp ? jornadaActiva.inicioTimestamp.toMillis() : null;
+    const editarJornada = ({ fecha, jornadaId, payload, mensaje }) =>
+        enviarPeticion("editar", { fecha, jornadaId, payload, mensaje });
+
+    const eliminarJornada = ({ fecha, jornadaId, mensaje }) =>
+        enviarPeticion("eliminar", { fecha, jornadaId, mensaje });
+
+    // ---- Cronómetro: tiempo trabajado sin contar las pausas ----
+    const pausada = Boolean(jornadaActiva?.pausada);
+    const corriendo = Boolean(jornadaActiva) && !pausada;
+    const [ahora, setAhora] = useState(() => Date.now());
 
     useEffect(() => {
-        if (!inicioTs) {
-            setTiempo(0);
-            return;
-        }
+        // En pausa (o sin jornada) el tiempo no avanza: no hace falta el tick.
+        // Igual se toma "ahora" una vez, para mostrar el valor al pausar.
+        const tick = () => setAhora(Date.now());
+        const primero = setTimeout(tick, 0);
+        if (!corriendo) return () => clearTimeout(primero);
 
-        setTiempo(Date.now() - inicioTs);
-        const intervalo = setInterval(() => {
-            setTiempo(Date.now() - inicioTs);
-        }, 1000);
+        const intervalo = setInterval(tick, 1000);
+        return () => {
+            clearTimeout(primero);
+            clearInterval(intervalo);
+        };
+    }, [corriendo, jornadaActiva?.id]);
 
-        return () => clearInterval(intervalo);
-    }, [inicioTs]);
+    const segundos = jornadaActiva ? segundosTrabajados(jornadaActiva, ahora) : 0;
 
     if (cargando || procesando || cargandoConfiguracion) return <PantallaCarga />;
 
+    const ocupado = cargando || procesando || cargandoConfiguracion;
+
+    const tituloFichaje = jornadaActiva
+        ? (pausada ? "Jornada en pausa" : "Jornada corriendo")
+        : yaFichoHoy
+            ? "Jornadas registradas"
+            : cantidadHoy > 0 ? "Iniciar otra" : "Iniciar jornada";
+
+    // Debajo del botón: el cronómetro, o en qué quedó el día
+    const textoFichaje = jornadaActiva
+        ? formatearCronometro(segundos)
+        : yaFichoHoy
+            ? "¿Necesitás otra? Usa \"Agregar solicitud\""
+            : cantidadHoy > 0
+                ? `Ya registraste ${cantidadHoy} hoy · Máx. ${maxPorDia}`
+                : formatearCronometro(0);
+
     return (
         <div className="manejo-jornada" >
-            <div className="arrancar-jornada" style={{ backgroundColor: jornadaActiva ? "#ff4d4d85" : "none" }}>
-                <h2>
-                    {jornadaActiva ? "Jornada corriendo" : "Iniciar jornada"}
-                </h2>
+            {/* La card es la misma de siempre (título, botón grande, tiempo);
+                con la jornada iniciada, Pausar/Reanudar aparece DEBAJO */}
+            <div className="bloque-fichaje">
+                <div className={`arrancar-jornada ${jornadaActiva ? (pausada ? "en-pausa" : "en-curso") : ""}`}>
+                    <h2>{tituloFichaje}</h2>
 
-                <button
-                    onClick={jornadaActiva ? finalizarJornada : iniciarJornada}
-                    disabled={cargando || procesando || cargandoConfiguracion}
-                >
-                    {jornadaActiva ? "⏸️Finalizar" : "▶️Iniciar"}
-                </button>
-                <p>
-                    {inicioTs ? obtenerTiempoActualEnSegundos(inicioTs) : "00:00:00"}
-                </p>
+                    {jornadaActiva ? (
+                        <button onClick={finalizarJornada} disabled={ocupado}>
+                            ⏹️Finalizar
+                        </button>
+                    ) : (
+                        <button onClick={iniciarJornada} disabled={ocupado}>
+                            {yaFichoHoy ? "✅Registrada" : <><Icono nombre="boton-de-inicio" tamano={72} /><span>Iniciar</span></>}
+                        </button>
+                    )}
+
+                    <p>{textoFichaje}</p>
+                </div>
+
+                {jornadaActiva && (
+                    <button
+                        className={`btn-pausa ${pausada ? "reanudar" : ""}`}
+                        onClick={pausada ? reanudarJornada : pausarJornada}
+                        disabled={ocupado}
+                    >
+                        {pausada ? "▶️ Reanudar" : "⏸️ Pausar"}
+                    </button>
+                )}
             </div>
 
             <div className="solicitar-jornada">
@@ -82,10 +152,10 @@ export default function User() {
                 </h2>
                 <button
                     onClick={() => setMostrarFormSolicitar(true)}
-                    disabled={cargando || procesando || jornadaActiva || mostrarFormEditar || mostrarFormEliminar}
+                    disabled={ocupado || Boolean(jornadaActiva) || mostrarFormEditar || mostrarFormEliminar}
                     style={{ backgroundColor: "#09a5e785" }}
                 >
-                    {jornadaActiva ? "⛔Finalizar activa" : "➕Agregar solicitud"}
+                    {jornadaActiva ? "⛔Finalizar activa" : <><Icono nombre="agregar" tamano={48} /><span>Agregar solicitud</span></>}
                 </button>
                 <p>
                     {"Pendientes de aprobar: " + contarPorTipo("agregar")}
@@ -98,10 +168,10 @@ export default function User() {
                 </h2>
                 <button
                     onClick={() => setMostrarFormEditar(true)}
-                    disabled={cargando || procesando || jornadaActiva || mostrarFormSolicitar || mostrarFormEliminar}
+                    disabled={ocupado || Boolean(jornadaActiva) || mostrarFormSolicitar || mostrarFormEliminar}
                     style={{ backgroundColor: "#110a9785" }}
                 >
-                    {jornadaActiva ? "⛔Finalizar activa" : "📜Modificar Jornada"}
+                    {jornadaActiva ? "⛔Finalizar activa" : <><Icono nombre="editar" tamano={48} /><span>Modificar jornada</span></>}
                 </button>
                 <p>
                     {"Pendientes de aprobar: " + contarPorTipo("editar")}
@@ -114,10 +184,10 @@ export default function User() {
                 </h2>
                 <button
                     onClick={() => setMostrarFormEliminar(true)}
-                    disabled={cargando || procesando || jornadaActiva || mostrarFormSolicitar || mostrarFormEditar}
+                    disabled={ocupado || Boolean(jornadaActiva) || mostrarFormSolicitar || mostrarFormEditar}
                     style={{ backgroundColor: "#ff4d4d85" }}
                 >
-                    {jornadaActiva ? "⛔Finalizar activa" : "🗑️Borrar jornada"}
+                    {jornadaActiva ? "⛔Finalizar activa" : <><Icono nombre="borrar" tamano={48} /><span>Borrar jornada</span></>}
                 </button>
                 <p>
                     {"Pendientes de aprobar: " + contarPorTipo("eliminar")}
@@ -127,7 +197,5 @@ export default function User() {
             {mostrarFormEditar && <FormEditarJornada guardar={editarJornada} cerrar={() => setMostrarFormEditar(false)} />}
             {mostrarFormEliminar && <FormEliminarJornada guardar={eliminarJornada} cerrar={() => setMostrarFormEliminar(false)} />}
         </div>
-
-
     );
 }

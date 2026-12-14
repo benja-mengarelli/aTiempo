@@ -31,7 +31,11 @@ export function evolucionMensual(jornadas) {
         .sort((a, b) => a.dia - b.dia);
 }
 
-export function resumen(jornadas) {
+// Solo jornadas cerradas: una en curso/pausada todavía no tiene duración
+// y contaría como 0 (aparecía como "Menor").
+export function resumen(todas) {
+
+    const jornadas = todas.filter(j => !j.activo && j.duracion != null && j.duracion !== "");
 
     if (!jornadas.length)
         return {

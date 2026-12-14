@@ -1,16 +1,9 @@
 import { useState } from "react"
-import { contabilizarHoras, calcularDuracion } from "../../helpers/time.helpers";
-import PantallaCarga from "../layout/PantallaCarga";
+import { calcularDuracion, cruzaMedianoche, formatearHorasDecimal } from "../../helpers/time.helpers";
+import { datosDeFecha, fechaLocal, calcularExpiracion } from "../../helpers/jornada.helpers";
 import { Timestamp } from "firebase/firestore";
 import Modal from "../layout/Modal";
-import { useConfiguracionEmpresa } from "../../hooks/useConfiguracionEmpresa";
-import { useAuth } from "../../context/AuthContext";
-
-const aSegundos = (t) => {
-    if (!t) return 0;
-    const [h = 0, m = 0, s = 0] = t.split(":").map(Number);
-    return h * 3600 + m * 60 + s;
-};
+import { useJornadaActiva } from "../../context/jornadaContext";
 
 const FormAgregarJornada = ({ cerrar, guardar }) => {
     const [fecha, setFecha] = useState("");
@@ -18,22 +11,12 @@ const FormAgregarJornada = ({ cerrar, guardar }) => {
     const [fin, setFin] = useState("");
     const [error, setError] = useState("");
     const [cargando, setCargando] = useState(false);
-    const { empresaActivaId } = useAuth();
-    const { configuracion } = useConfiguracionEmpresa(empresaActivaId);
-
-    const calcularDuracion = () => {
-        const inicial = aSegundos(inicio);
-        let final = aSegundos(fin);
-        const redondeo = configuracion.redondeoMinutos;
-        const minimo = configuracion.minimoHS;
-        if (final <= inicial) final += 24 * 3600; // cruza medianoche
-        return contabilizarHoras(final - inicial, redondeo, minimo);
-    };
+    // Config ya combinada con defaults: nunca es null.
+    const { configuracion } = useJornadaActiva();
 
     const hayRango = Boolean(inicio && fin);
-    const duracionPreview = hayRango ? calcularDuracion() : null;
-    const cruzaMedianoche = hayRango && aSegundos(fin) <= aSegundos(inicio);
-    console.log("calcular duracion:", duracionPreview)
+    const duracionPreview = hayRango ? calcularDuracion(inicio, fin, configuracion) : null;
+    const terminaAlDiaSiguiente = cruzaMedianoche(inicio, fin);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -46,21 +29,14 @@ const FormAgregarJornada = ({ cerrar, guardar }) => {
 
         setCargando(true);
 
-        const dia = new Date(`${fecha}T12:00:00`);
-        const expiracion = new Date(dia);
-        expiracion.setMonth(expiracion.getMonth() + 6);
-        expiracion.setDate(1);
-
         const payload = {
             fecha,
-            diaSemana: dia.toLocaleDateString("es-AR", { weekday: "long", timeZone: "America/Argentina/Cordoba" }),
-            numeroDia: dia.getDate(),
-            numeroDiaSemana: dia.getDay(),
+            ...datosDeFecha(fecha),
             activo: false,
-            expiracion: Timestamp.fromDate(expiracion),
+            expiracion: Timestamp.fromDate(calcularExpiracion(fechaLocal(fecha))),
             inicio,
             fin,
-            duracion: calcularDuracion(),
+            duracion: duracionPreview,
             mensaje: "jornada agregada",
         };
 
@@ -87,21 +63,21 @@ const FormAgregarJornada = ({ cerrar, guardar }) => {
                 <div className="campos-fila">
                     <label className="campo">
                         <span>Inicio</span>
-                        <input className="input" type="time" step="1" value={inicio} required
+                        <input className="input" type="time" value={inicio} required
                             onChange={(e) => setInicio(e.target.value)} />
                     </label>
                     <label className="campo">
                         <span>Fin</span>
-                        <input className="input" type="time" step="1" value={fin} required
+                        <input className="input" type="time" value={fin} required
                             onChange={(e) => setFin(e.target.value)} />
                     </label>
                 </div>
 
-                {duracionPreview && (
+                {duracionPreview != null && (
                     <div className="duracion-preview">
                         <span>Duración</span>
-                        <strong>{duracionPreview}</strong>
-                        {cruzaMedianoche && <small>Termina al día siguiente</small>}
+                        <strong>{formatearHorasDecimal(duracionPreview)}</strong>
+                        {terminaAlDiaSiguiente && <small>Termina al día siguiente</small>}
                     </div>
                 )}
 

@@ -2,12 +2,12 @@ import { useAuth } from '../../context/AuthContext';
 import PantallaCarga from "../layout/PantallaCarga";
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
-import { canjearCodigo, generarCodigoUnirse } from '../../services/codigos.service';
-import { useCodigosEmpresa } from '../../hooks/useCodigosEmpresa';
+import { canjearCodigo } from '../../services/codigos.service';
+import { AvisoVerificacion } from '../auth/VerificarEmail';
 import Modal from './Modal';
 
 export default function PantallaEmpresas() {
-    const { user, datos, empresas, refrescarEmpresas, cargando } = useAuth();
+    const { user, empresas, refrescarEmpresas, cargando, emailVerificado } = useAuth();
     const navigate = useNavigate();
 
     const [mostrarAgregar, setMostrarAgregar] = useState(false);
@@ -28,7 +28,7 @@ export default function PantallaEmpresas() {
         setErrorCanje("");
         setCanjeando(true);
         try {
-            const empresaId = await canjearCodigo(codigoInput, user, datos?.nombre || "");
+            const empresaId = await canjearCodigo(codigoInput);
             await refrescarEmpresas(); // sin esto la empresa nueva no está en la lista y el layout la rechaza
             cerrarModal();
             irAEmpresa(empresaId);
@@ -46,7 +46,7 @@ export default function PantallaEmpresas() {
         <div className="pantalla-empresas">
             <h2 className="titulo-pantalla">Tus empresas</h2>
 
-            <div className="grid-boxes scroll-x">
+            <div className="grid-boxes grid-empresas">
                 {empresas.map((e) => (
                     <button key={e.id} className="box glass" onClick={() => irAEmpresa(e.id)}>
                         <div className="box-avatar">{e.nombre?.[0]}</div>
@@ -62,7 +62,10 @@ export default function PantallaEmpresas() {
             </div>
 
             {mostrarAgregar && (
-                <Modal titulo="Unirme a una empresa" cerrar={cerrarModal}>
+                <Modal titulo={emailVerificado ? "Unirme a una empresa" : "Verificá tu email"} cerrar={cerrarModal}>
+                    {!emailVerificado ? (
+                        <AvisoVerificacion email={user?.email} cerrar={cerrarModal} />
+                    ) : (<>
                     <p className="texto-suave">Ingresá el código que te pasó el administrador.</p>
                     <form onSubmit={handleCanjear} className="form-modal">
                         <input className="input" type="text" value={codigoInput} autoFocus required
@@ -76,6 +79,7 @@ export default function PantallaEmpresas() {
                             </button>
                         </div>
                     </form>
+                    </>)}
                 </Modal>
             )}
         </div>
